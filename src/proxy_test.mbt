@@ -43,7 +43,7 @@ async fn serve_http_proxy(listener : @tcp.Listener, log : ProxyLog) -> Unit {
       }
       guard held.length() < 65536 else { return }
       match conn.read_some(max_len=16384) {
-        Some(data) => held.write_bytes(data)
+        Some(data) => held.write_bytesview(data)
         None => return
       }
     }

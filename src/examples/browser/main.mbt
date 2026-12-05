@@ -75,6 +75,7 @@ fn escaped(text : String) -> String {
 
 ///|
 /// The same request as HTTP/1.1 and as HTTP/2 write it, for the anatomy page.
+#export_name("preview")
 pub fn preview(
   verb_name : String,
   url : String,
@@ -103,6 +104,7 @@ pub fn preview(
 ///|
 /// A real request, made by this library's browser host, for the same page: the answer's status,
 /// fields and body, or what went wrong.
+#export_name("send")
 pub fn send(
   verb_name : String,
   url : String,
@@ -147,6 +149,7 @@ pub fn send(
 ///|
 /// What one request costs in octets on each version, for the game: the head and the body as
 /// HTTP/1.1 writes them, and the frames HTTP/2 writes, summed.
+#export_name("costs")
 pub fn costs(url : String) -> String {
   let into = (wire : @moonfetch.Wire) => {
     let mut sum = 0

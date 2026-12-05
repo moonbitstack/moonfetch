@@ -78,7 +78,7 @@ fn Pool::keep_h3(self : Pool, key : String, h3 : H3) -> Unit {
 /// origin for another.
 fn Pool::forget_h3(self : Pool, key : String, h3 : H3) -> Unit {
   h3.close()
-  self.no_h3.add(key)
+  self.no_h3.insert(key)
   if self.h3.get(key) is Some(kept) && physical_equal(kept, h3) {
     self.h3.remove(key)
   }
@@ -88,7 +88,7 @@ fn Pool::forget_h3(self : Pool, key : String, h3 : H3) -> Unit {
 /// Note that an origin does not answer over QUIC, so that every later request to it goes over
 /// TCP straight away.
 fn Pool::refuse_h3(self : Pool, key : String) -> Unit {
-  self.no_h3.add(key)
+  self.no_h3.insert(key)
 }
 
 ///|

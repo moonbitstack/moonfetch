@@ -153,7 +153,7 @@ async fn open(conn : @tcp.Conn, request : String, key : String) -> WebSocket {
       raise Protocol("handshake head too long")
     }
     match conn.read_some(max_len=16384) {
-      Some(data) => held.write_bytes(data)
+      Some(data) => held.write_bytesview(data)
       None => raise Protocol("closed during the handshake")
     }
   }
@@ -198,6 +198,6 @@ async fn open(conn : @tcp.Conn, request : String, key : String) -> WebSocket {
   }
   let protocol_ = field("sec-websocket-protocol")
   let rest = Buffer()
-  rest.write_bytes(bytes[at + 4:])
+  rest.write_bytesview(bytes[at + 4:])
   { conn, held: rest, protocol_, closed: false, }
 }

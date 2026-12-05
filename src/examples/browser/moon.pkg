@@ -15,5 +15,7 @@ warnings = "-29"
 
 options(
   targets: { "main.mbt": [ "js" ] },
-  link: { "js": { "exports": [ "preview", "send", "costs" ], "format": "esm" } },
+  link: { "js": { "format": "esm" } },
 )
+
+pkgtype(kind: "foreign_library")

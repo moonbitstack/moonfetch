@@ -104,7 +104,7 @@ pub async fn Stream::bytes(self : Stream, limit? : Int32) -> Bytes {
           self.close()
           raise Exceeded(limit=cap, got~)
         }
-        out.write_bytes(piece)
+        out.write_bytesview(piece)
       }
       Some(End(_)) | None => break
     }

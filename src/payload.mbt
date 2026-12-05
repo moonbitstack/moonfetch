@@ -73,24 +73,24 @@ fn multipart(parts : Array[Part]) -> (Bytes, String) {
   let mark = boundary(parts)
   let out = Buffer()
   for part in parts {
-    out.write_bytes(@utf8.encode("--\{mark}\r\n"))
-    out.write_bytes(
+    out.write_bytesview(@utf8.encode("--\{mark}\r\n"))
+    out.write_bytesview(
       @utf8.encode(
         "Content-Disposition: form-data; name=\"\{parameter(part.name)}\"",
       ),
     )
     if part.filename is Some(name) {
-      out.write_bytes(@utf8.encode("; filename=\"\{parameter(name)}\""))
+      out.write_bytesview(@utf8.encode("; filename=\"\{parameter(name)}\""))
     }
-    out.write_bytes(@utf8.encode("\r\n"))
+    out.write_bytesview(@utf8.encode("\r\n"))
     if part.content_type is Some(kind) {
-      out.write_bytes(@utf8.encode("Content-Type: \{kind}\r\n"))
+      out.write_bytesview(@utf8.encode("Content-Type: \{kind}\r\n"))
     }
-    out.write_bytes(@utf8.encode("\r\n"))
-    out.write_bytes(part.content)
-    out.write_bytes(@utf8.encode("\r\n"))
+    out.write_bytesview(@utf8.encode("\r\n"))
+    out.write_bytesview(part.content)
+    out.write_bytesview(@utf8.encode("\r\n"))
   }
-  out.write_bytes(@utf8.encode("--\{mark}--\r\n"))
+  out.write_bytesview(@utf8.encode("--\{mark}--\r\n"))
   (out.to_bytes(), "multipart/form-data; boundary=\{mark}")
 }
 

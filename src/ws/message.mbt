@@ -16,7 +16,7 @@ fn frame_of(
 async fn WebSocket::fill(self : WebSocket) -> Bool {
   match self.conn.read_some(max_len=16384) {
     Some(data) => {
-      self.held.write_bytes(data)
+      self.held.write_bytesview(data)
       true
     }
     None => false
@@ -31,7 +31,7 @@ async fn WebSocket::frame(self : WebSocket) -> @frame.Frame? {
     match @frame.decode(bytes[:], client=false, limit~) {
       Some((frame, used)) => {
         let rest = Buffer()
-        rest.write_bytes(bytes[used:])
+        rest.write_bytesview(bytes[used:])
         self.held = rest
         return Some(frame)
       }
@@ -128,14 +128,14 @@ pub async fn WebSocket::recv(self : WebSocket) -> Message? {
           return Some(assemble(frame.opcode, frame.payload))
         }
         kind = Some(frame.opcode)
-        body.write_bytes(frame.payload)
+        body.write_bytesview(frame.payload)
       }
       @frame.Continuation => {
         let opcode = match kind {
           Some(opcode) => opcode
           None => raise Protocol("a continuation with no message to continue")
         }
-        body.write_bytes(frame.payload)
+        body.write_bytesview(frame.payload)
         guard body.length() <= limit else {
           raise Protocol("message over \{limit} octets")
         }

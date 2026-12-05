@@ -17,20 +17,20 @@ async fn h1_open(conn : @tcp.Conn, out : Outgoing) -> (Reply, H1) {
   // a connection that carried a whole exchange from one that did not.
   let wire = @http1.Conn::new(Client)
   let sent = Buffer()
-  sent.write_bytes(h1_head(wire, out))
+  sent.write_bytesview(h1_head(wire, out))
   match out.payload {
     Whole(bytes) =>
       if bytes.length() > 0 {
-        sent.write_bytes(wire.send(Data(bytes)))
+        sent.write_bytesview(wire.send(Data(bytes)))
       }
     Pieces(source) =>
       while source.next() is Some(piece) {
         if piece.length() > 0 {
-          sent.write_bytes(wire.send(Data(piece)))
+          sent.write_bytesview(wire.send(Data(piece)))
         }
       }
   }
-  sent.write_bytes(wire.send(End([])))
+  sent.write_bytesview(wire.send(End([])))
   conn.write(sent.to_bytes())
   let reader = { conn, wire, done: false, reusable: false, }
   let reply = {
@@ -123,7 +123,7 @@ async fn H1::collect(self : H1, limit : Int32) -> Bytes {
         if got > limit {
           raise Exceeded(limit~, got~)
         }
-        out.write_bytes(piece)
+        out.write_bytesview(piece)
       }
       Some(End(_)) | None => break
     }

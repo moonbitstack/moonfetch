@@ -342,7 +342,7 @@ async fn H2::exchange(self : H2, out : Outgoing, limit : Int32) -> Reply {
           self.abandon(id)
           raise Exceeded(limit~, got~)
         }
-        body.write_bytes(piece)
+        body.write_bytesview(piece)
         self.acknowledge(id, piece.length())
       }
       End(_) => break

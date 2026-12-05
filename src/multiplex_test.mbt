@@ -46,7 +46,7 @@ async fn serve_h2_concurrent(conn : @tcp.Conn, seen : Seen) -> Unit {
         }
         Data(stream~, data~) => {
           if bodies.get(stream) is Some(buffer) {
-            buffer.write_bytes(data)
+            buffer.write_bytesview(data)
           }
           wire.acknowledge(stream, data.length())
         }

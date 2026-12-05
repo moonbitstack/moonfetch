@@ -41,7 +41,7 @@ async fn serve_ws(conn : @tcp.Conn, log : WsLog) -> Unit {
     }
     guard held.length() < 65536 else { return }
     match conn.read_some(max_len=16384) {
-      Some(data) => held.write_bytes(data)
+      Some(data) => held.write_bytesview(data)
       None => return
     }
   }
@@ -67,7 +67,7 @@ async fn serve_ws(conn : @tcp.Conn, log : WsLog) -> Unit {
     }
   }
   let rest = Ref(Buffer())
-  rest.val.write_bytes(bytes[at + 4:])
+  rest.val.write_bytesview(bytes[at + 4:])
   let accept = @base64.encode(@sha1.hash(@utf8.encode(key + ws_accept_guid)))
   let answer = "HTTP/1.1 101 Switching Protocols\r\n" +
     "Upgrade: websocket\r\n" +
@@ -81,14 +81,14 @@ async fn serve_ws(conn : @tcp.Conn, log : WsLog) -> Unit {
       @frame.decode(rest.val.to_bytes()[:], client=true, limit=1 << 20) {
       Some((frame, used)) => {
         let left = Buffer()
-        left.write_bytes(rest.val.to_bytes()[used:])
+        left.write_bytesview(rest.val.to_bytes()[used:])
         rest.val = left
         frame
       }
       None =>
         match conn.read_some(max_len=16384) {
           Some(data) => {
-            rest.val.write_bytes(data)
+            rest.val.write_bytesview(data)
             continue
           }
           None => return

@@ -484,7 +484,7 @@ async fn H3::exchange(self : H3, out : Outgoing, limit : Int32) -> Reply {
           self.abandon(at)
           raise Exceeded(limit~, got~)
         }
-        body.write_bytes(piece)
+        body.write_bytesview(piece)
       }
       End(_) => break
       Fail(code) => failed(code)

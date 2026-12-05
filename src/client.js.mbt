@@ -151,7 +151,7 @@ async fn read_body(stream : @js_async.ReadableStream, cap : Int32) -> Bytes {
       stream.close()
       raise Exceeded(limit=cap, got~)
     }
-    out.write_bytes(piece)
+    out.write_bytesview(piece)
   }
   out.to_bytes()
 }

@@ -13,7 +13,7 @@ description = "A server over HTTP/1.1, HTTP/2 and HTTP/3, for the live tests of 
 source = "src"
 
 import {
-  "moonbitstack/mooncat@0.19.7",
-  "moonbitstack/moonasgi@0.10.7",
-  "moonbitlang/async@0.22.5",
+  "moonbitstack/mooncat@0.21.2",
+  "moonbitstack/moonasgi@0.11.3",
+  "moonbitlang/async@0.22.11",
 }

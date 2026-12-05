@@ -5,14 +5,14 @@
 /// Eight mebibytes of a repeating pattern, which is more than one stream's receive window and
 /// more than the connection's, so a client can only have it if it opens both again as it reads.
 fn big() -> Bytes {
-  let pattern = Buffer(size_hint=256)
+  let pattern = Buffer(capacity=256)
   for i in 0..<256 {
     pattern.write_byte(i.to_byte())
   }
   let one = pattern.to_bytes()
-  let out = Buffer(size_hint=8 * 1024 * 1024)
+  let out = Buffer(capacity=8 * 1024 * 1024)
   for _ in 0..<32768 {
-    out.write_bytes(one)
+    out.write_bytesview(one)
   }
   out.to_bytes()
 }

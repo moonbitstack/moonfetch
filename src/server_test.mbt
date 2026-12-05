@@ -195,7 +195,7 @@ async fn serve_h1(conn : @tcp.Conn, other : Int32, seen : Seen) -> Unit {
           head = Some(r)
           seen.mark()
         }
-        Data(piece) => body.write_bytes(piece)
+        Data(piece) => body.write_bytesview(piece)
         End(_) => ended = true
         Closed | Paused => return
         _ => ()
@@ -226,9 +226,9 @@ async fn serve_h1(conn : @tcp.Conn, other : Int32, seen : Seen) -> Unit {
       let hint = @http1.Response::of(103, fields=[
         @header.Header::of("link", "</style.css>; rel=preload"),
       ])
-      out.write_bytes(wire.send(Informational(hint)))
+      out.write_bytesview(wire.send(Informational(hint)))
     }
-    out.write_bytes(wire.send(Response(response)))
+    out.write_bytesview(wire.send(Response(response)))
     if after is Steps {
       conn.write(out.to_bytes())
       for piece in step_pieces(payload) {
@@ -241,16 +241,16 @@ async fn serve_h1(conn : @tcp.Conn, other : Int32, seen : Seen) -> Unit {
     }
     if after is Chunked {
       for piece in [payload[0:3], payload[3:6], payload[6:]] {
-        out.write_bytes(wire.send(Data(piece.to_owned())))
+        out.write_bytesview(wire.send(Data(piece.to_owned())))
       }
-      out.write_bytes(wire.send(End([])))
+      out.write_bytesview(wire.send(End([])))
       conn.write(out.to_bytes())
       wire.start_next()
       continue
     }
     if after is Trailers {
-      out.write_bytes(wire.send(Data(payload)))
-      out.write_bytes(
+      out.write_bytesview(wire.send(Data(payload)))
+      out.write_bytesview(
         wire.send(
           End([
             @header.Header::of("x-sum", digest(payload)),
@@ -264,14 +264,14 @@ async fn serve_h1(conn : @tcp.Conn, other : Int32, seen : Seen) -> Unit {
     }
     if after is Truncate {
       // Fewer octets than the Content-Length promised, written past the state machine.
-      out.write_bytes(payload)
+      out.write_bytesview(payload)
       conn.write(out.to_bytes())
       return
     }
     if payload.length() > 0 {
-      out.write_bytes(wire.send(Data(payload)))
+      out.write_bytesview(wire.send(Data(payload)))
     }
-    out.write_bytes(wire.send(End([])))
+    out.write_bytesview(wire.send(End([])))
     conn.write(out.to_bytes())
     if after is Drop {
       return
@@ -322,7 +322,7 @@ async fn serve_h2(conn : @tcp.Conn, other : Int32, seen : Seen) -> Unit {
       }
       Data(stream~, data~) => {
         if open.get(stream) is Some((_, buf)) {
-          buf.write_bytes(data)
+          buf.write_bytesview(data)
         }
         wire.acknowledge(stream, data.length())
       }

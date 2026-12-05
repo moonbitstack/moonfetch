@@ -94,7 +94,7 @@ async fn Proxy::tunnel(
       raise Proxy("\{authority}: CONNECT head too long")
     }
     match conn.read_some(max_len=chunk) {
-      Some(data) => held.write_bytes(data)
+      Some(data) => held.write_bytesview(data)
       None => raise Proxy("\{authority}: closed during CONNECT")
     }
   }
@@ -145,9 +145,9 @@ async fn Proxy::socks5(
           let auth = Buffer()
           auth.write_byte(b'\x01')
           auth.write_byte(user.length().to_byte())
-          auth.write_bytes(@utf8.encode(user))
+          auth.write_bytesview(@utf8.encode(user))
           auth.write_byte(password.length().to_byte())
-          auth.write_bytes(@utf8.encode(password))
+          auth.write_bytesview(@utf8.encode(password))
           conn.write(auth.to_bytes())
           let reply = conn.read_exactly(2)
           guard reply[1].to_int() == 0 else {
@@ -168,7 +168,7 @@ async fn Proxy::socks5(
   ask.write_byte(b'\x00')
   ask.write_byte(b'\x03')
   ask.write_byte(name.length().to_byte())
-  ask.write_bytes(name)
+  ask.write_bytesview(name)
   ask.write_byte((port >> 8).to_byte())
   ask.write_byte((port & 0xff).to_byte())
   conn.write(ask.to_bytes())

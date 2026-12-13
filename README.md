@@ -183,6 +183,10 @@ and one entry per frame, each labelled with its type and flags — `HEADERS + EN
 `DATA + END_STREAM`. Both take the same `Body` a request does, so the octets are the ones that
 would go out, not a sketch of them.
 
+## Open transport, caching & SSE
+
+`HttpTransport` is the open `RoundTripper` contract implemented by `Client`, `MockTransport`, and `CachedTransport` (backed by `moonkart`). `Response::sse` streams incremental server-sent events as `SseStream` via `moonhttp/sse`.
+
 ## Cookies
 
 ```moonbit native

@@ -5,6 +5,7 @@ import {
   "moonbitlang/core/debug",
   "moonbitlang/core/json",
   "moonbitstack/moonhttp/method",
+  "moonbitstack/moonhttp/sse",
   "moonbitstack/moonjson",
   "moonbitstack/moonnet/tcp",
   "moonbitstack/moontls/tls",
@@ -74,6 +75,14 @@ pub fn Body::not_equal(Self, Self) -> Bool
 pub fn Body::to_repr(Self) -> @debug.Repr
 pub impl @debug.Debug for Body
 
+pub struct CachedTransport {
+  // private fields
+}
+pub fn CachedTransport::invalidate_all(Self) -> Unit
+pub fn CachedTransport::new(&HttpTransport, cap? : Int64, ttl_ms? : Int64, clock? : () -> Int64) -> Self
+pub fn CachedTransport::size(Self) -> Int64
+pub impl HttpTransport for CachedTransport
+
 pub(all) enum Chunk {
   Data(Bytes)
   End(Array[(String, String)])
@@ -92,6 +101,7 @@ pub async fn Client::post(Self, StringView, body? : Body, query? : Array[(String
 pub async fn Client::put(Self, StringView, body? : Body, query? : Array[(String, String)], headers? : Array[(String, String)], timeout? : Int32, redirects? : Int32) -> Response
 pub async fn Client::request(Self, @method.Method, StringView, query? : Array[(String, String)], headers? : Array[(String, String)], body? : Body, timeout? : Int32, redirects? : Int32) -> Response
 pub async fn Client::stream(Self, @method.Method, StringView, query? : Array[(String, String)], headers? : Array[(String, String)], body? : Body, timeout? : Int32, redirects? : Int32) -> Stream
+pub impl HttpTransport for Client
 
 pub struct Jar {
   // private fields
@@ -108,6 +118,12 @@ pub(all) struct Limits {
   body : Int32
 }
 pub fn Limits::new(head? : Int32, fields? : Int32, body? : Int32) -> Self
+
+pub struct MockTransport {
+  // private fields
+}
+pub fn MockTransport::new(async (Request) -> Response) -> Self
+pub impl HttpTransport for MockTransport
 
 #derive(Eq)
 pub struct Part {
@@ -134,6 +150,17 @@ pub(all) struct Proxy {
 }
 pub fn Proxy::parse(StringView) -> Self raise Refused
 
+pub(all) struct Request {
+  method_ : @method.Method
+  url : String
+  query : Array[(String, String)]
+  headers : Array[(String, String)]
+  body : Body
+  timeout : Int32?
+  redirects : Int32?
+}
+pub fn Request::new(@method.Method, String, query? : Array[(String, String)], headers? : Array[(String, String)], body? : Body, timeout? : Int32, redirects? : Int32) -> Self
+
 #derive(Eq, @debug.Debug)
 pub(all) struct Response {
   status : Int32
@@ -149,6 +176,7 @@ pub fn Response::header(Self, StringView) -> String?
 pub fn Response::is_success(Self) -> Bool
 pub fn Response::json(Self) -> @json.Json raise @moonjson.Refused
 pub fn Response::not_equal(Self, Self) -> Bool
+pub fn Response::sse(Self) -> Array[@sse.Event]
 pub fn Response::text(Self) -> String
 pub fn Response::to_repr(Self) -> @debug.Repr
 pub fn Response::values(Self, StringView) -> Array[String]
@@ -167,6 +195,13 @@ pub fn Source::to_repr(Self) -> @debug.Repr
 pub impl Eq for Source
 pub impl @debug.Debug for Source
 
+pub struct SseStream {
+  // private fields
+}
+pub fn SseStream::close(Self) -> Unit
+pub fn SseStream::last_id(Self) -> String?
+pub async fn SseStream::next(Self) -> @sse.Event?
+
 pub struct Stream {
   // private fields
 }
@@ -176,6 +211,7 @@ pub fn Stream::header(Self, StringView) -> String?
 pub fn Stream::headers(Self) -> Array[(String, String)]
 pub async fn Stream::next(Self) -> Chunk?
 pub fn Stream::reason(Self) -> String
+pub fn Stream::sse(Self, raw? : Bool) -> SseStream
 pub fn Stream::status(Self) -> Int32
 pub async fn Stream::text(Self, limit? : Int32) -> String
 pub fn Stream::url(Self) -> String
@@ -189,3 +225,6 @@ pub(all) struct Wire {
 // Type aliases
 
 // Traits
+pub(open) trait HttpTransport {
+  async fn round_trip(Self, Request) -> Response
+}

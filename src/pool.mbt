@@ -26,12 +26,17 @@ priv struct Pool {
 
 ///|
 fn Pool::new(keep : Int32) -> Pool {
+  let limits = @moonpool.Limits::new(
+    size=keep,
+    idle=keep,
+    keep=@moonpool.forever,
+  )
   {
     idle: Map([]),
     h2: Map([]),
     h3: Map([]),
     no_h3: Set([]),
-    keep,
+    keep: limits.size,
     dial: @async.Mutex(),
   }
 }

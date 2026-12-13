@@ -51,7 +51,7 @@
 
     <main class="page">
       <header class="masthead">
-        <p class="eyebrow">API reference · <span data-fill="items">52</span> items</p>
+        <p class="eyebrow">API reference · <span data-fill="items">65</span> items</p>
         <h1>The published surface.</h1>
         <p class="lede">
           Everything <code>moonfetch</code> publishes, in the order the interface files list it. The
@@ -79,14 +79,18 @@
 <li><a href="#moonfetch-wire">wire</a></li>
 <li><a href="#moonfetch-refused">Refused</a></li>
 <li><a href="#moonfetch-body">Body</a></li>
+<li><a href="#moonfetch-cachedtransport">CachedTransport</a></li>
 <li><a href="#moonfetch-chunk">Chunk</a></li>
 <li><a href="#moonfetch-client">Client</a></li>
 <li><a href="#moonfetch-jar">Jar</a></li>
 <li><a href="#moonfetch-limits">Limits</a></li>
+<li><a href="#moonfetch-mocktransport">MockTransport</a></li>
 <li><a href="#moonfetch-part">Part</a></li>
 <li><a href="#moonfetch-proxy">Proxy</a></li>
+<li><a href="#moonfetch-request">Request</a></li>
 <li><a href="#moonfetch-response">Response</a></li>
 <li><a href="#moonfetch-source">Source</a></li>
+<li><a href="#moonfetch-ssestream">SseStream</a></li>
 <li><a href="#moonfetch-stream">Stream</a></li>
 <li><a href="#moonfetch-wire">Wire</a></li>
 </ol></li>
@@ -165,6 +169,19 @@ between.</p>
 <pre class="sig">enum Body {</pre>
 <ul class="variants"><li>Empty</li><li>Text(String)</li><li>Bytes(Bytes)</li><li>Json(@json.Json)</li><li>Form(Array[(String, String)])</li><li>Multipart(Array[Part])</li><li>Stream(Source)</li></ul>
 </div>
+<div class="entry" id="moonfetch-cachedtransport">
+<h3><span class="kind">struct</span>CachedTransport</h3>
+<p>Caching [<code>HttpTransport</code>] decorator backed by <code>@moonkart.Cache</code> (LRU + TTL).
+
+Only caches <code>GET</code> requests that return status <code>200</code> and do not carry
+<code>Cache-Control: no-store</code> on either request or response.</p>
+<pre class="sig">struct CachedTransport {</pre>
+<ul class="variants"><li>// private fields</li></ul>
+<p>Implements <code>HttpTransport</code>.</p>
+<div class="member" id="moonfetch-cachedtransport-invalidate-all"><pre class="sig">fn CachedTransport::invalidate_all(Self) -&gt; Unit</pre><p>Invalidate all cached responses.</p></div>
+<div class="member" id="moonfetch-cachedtransport-new"><pre class="sig">fn CachedTransport::new(&amp;HttpTransport, cap? : Int64, ttl_ms? : Int64, clock? : () -&gt; Int64) -&gt; Self</pre><p>Wrap <code>inner</code> with an in-memory LRU + TTL response cache.</p></div>
+<div class="member" id="moonfetch-cachedtransport-size"><pre class="sig">fn CachedTransport::size(Self) -&gt; Int64</pre><p>Number of currently cached entries.</p></div>
+</div>
 <div class="entry" id="moonfetch-chunk">
 <h3><span class="kind">enum</span>Chunk</h3>
 <p>A piece of a response body as it arrives.</p>
@@ -183,6 +200,7 @@ is what the host may do with its cookies. <code>limits</code> bounds a buffered 
 The host owns the connections, the cookie store, the proxy settings and the content codings,
 so there is no pool, jar or proxy here: <code>close</code> has nothing to close.</p>
 <pre class="sig">type Client</pre>
+<p>Implements <code>HttpTransport</code>.</p>
 <div class="member" id="moonfetch-client-close"><pre class="sig">fn Client::close(Self) -&gt; Unit</pre><p>Close every connection the client keeps.</p></div>
 <div class="member" id="moonfetch-client-new"><pre class="sig">fn Client::new(base_url? : String, headers? : Array[(String, String)], timeout? : Int32?, redirects? : Int32, http2? : Bool, compression? : Bool, http3? : Bool, idle? : Int32, h2c? : Bool, limits? : Limits, jar? : Jar, proxy? : Proxy, tls? : @tls.Client) -&gt; Self raise Refused</pre><p>A client.
 
@@ -224,6 +242,14 @@ than after the allocation.</p>
 <ul class="variants"><li>head : Int32</li><li>fields : Int32</li><li>body : Int32</li></ul>
 <div class="member" id="moonfetch-limits-new"><pre class="sig">fn Limits::new(head? : Int32, fields? : Int32, body? : Int32) -&gt; Self</pre><p>The same bounds with some replaced.</p></div>
 </div>
+<div class="entry" id="moonfetch-mocktransport">
+<h3><span class="kind">struct</span>MockTransport</h3>
+<p>In-memory mock [<code>HttpTransport</code>] for deterministic zero-network tests.</p>
+<pre class="sig">struct MockTransport {</pre>
+<ul class="variants"><li>// private fields</li></ul>
+<p>Implements <code>HttpTransport</code>.</p>
+<div class="member" id="moonfetch-mocktransport-new"><pre class="sig">fn MockTransport::new(async (Request) -&gt; Response) -&gt; Self</pre><p>Create a [<code>MockTransport</code>] from an async handler.</p></div>
+</div>
 <div class="entry" id="moonfetch-part">
 <h3><span class="kind">struct</span>Part</h3>
 <p>One part of a <code>multipart/form-data</code> body (RFC 7578): a form field when <code>filename</code> is <code>None</code>,
@@ -249,6 +275,13 @@ resolves it. The user and password, when present, authenticate to the proxy: <co
 <ul class="variants"><li>scheme : String</li><li>host : String</li><li>port : Int32</li><li>user : String?</li><li>password : String?</li></ul>
 <div class="member" id="moonfetch-proxy-parse"><pre class="sig">fn Proxy::parse(StringView) -&gt; Self raise Refused</pre><p>A proxy from a URL: <code>http://user:pass@host:1080</code>, <code>socks5://host:1080</code>.</p></div>
 </div>
+<div class="entry" id="moonfetch-request">
+<h3><span class="kind">struct</span>Request</h3>
+<p>Unified HTTP request envelope for [<code>HttpTransport</code>].</p>
+<pre class="sig">struct Request {</pre>
+<ul class="variants"><li>method_ : @method.Method</li><li>url : String</li><li>query : Array[(String, String)]</li><li>headers : Array[(String, String)]</li><li>body : Body</li><li>timeout : Int32?</li><li>redirects : Int32?</li></ul>
+<div class="member" id="moonfetch-request-new"><pre class="sig">fn Request::new(@method.Method, String, query? : Array[(String, String)], headers? : Array[(String, String)], body? : Body, timeout? : Int32, redirects? : Int32) -&gt; Self</pre><p>Construct a [<code>Request</code>].</p></div>
+</div>
 <div class="entry" id="moonfetch-response">
 <h3><span class="kind">struct</span>Response</h3>
 <p>A response, read whole. Header names are lower case, as HTTP/2 writes them, and keep the
@@ -260,6 +293,7 @@ order they arrived in.</p>
 <div class="member" id="moonfetch-response-is-success"><pre class="sig">fn Response::is_success(Self) -&gt; Bool</pre><p>Whether the status is 2xx.</p></div>
 <div class="member" id="moonfetch-response-json"><pre class="sig">fn Response::json(Self) -&gt; @json.Json raise @moonjson.Refused</pre><p>The body parsed as JSON, in the strict reading of RFC 8259: no comment, no trailing comma,
 and nothing after the one value.</p></div>
+<div class="member" id="moonfetch-response-sse"><pre class="sig">fn Response::sse(Self) -&gt; Array[@sse.Event]</pre><p>Decode a buffered <code>text/event-stream</code> response body into SSE events.</p></div>
 <div class="member" id="moonfetch-response-text"><pre class="sig">fn Response::text(Self) -&gt; String</pre><p>The body as UTF-8 text; a malformed sequence reads as U+FFFD.</p></div>
 <div class="member" id="moonfetch-response-values"><pre class="sig">fn Response::values(Self, StringView) -&gt; Array[String]</pre><p>Every value of the header <code>name</code>, in order: what <code>set-cookie</code> needs.</p></div>
 </div>
@@ -277,6 +311,14 @@ frames.</p></div>
 chunking and no close-delimited body. A source that ends early or runs long fails the
 request.</p></div>
 </div>
+<div class="entry" id="moonfetch-ssestream">
+<h3><span class="kind">struct</span>SseStream</h3>
+<p>Incremental Server-Sent Events reader layered over a [<code>Stream</code>].</p>
+<pre class="sig">struct SseStream {</pre>
+<ul class="variants"><li>// private fields</li></ul>
+<div class="member" id="moonfetch-ssestream-close"><pre class="sig">fn SseStream::close(Self) -&gt; Unit</pre><p>Close the underlying HTTP [<code>Stream</code>].</p></div>
+<div class="member" id="moonfetch-ssestream-last-id"><pre class="sig">fn SseStream::last_id(Self) -&gt; String?</pre><p>Return the most recent <code>Last-Event-ID</code> seen on the stream.</p></div>
+</div>
 <div class="entry" id="moonfetch-stream">
 <h3><span class="kind">struct</span>Stream</h3>
 <p>A response whose body is read a piece at a time, for a body too large to hold or one that
@@ -290,6 +332,7 @@ the exchange unfinished until the client is closed.</p>
 <div class="member" id="moonfetch-stream-header"><pre class="sig">fn Stream::header(Self, StringView) -&gt; String?</pre><p>The first value of the header <code>name</code>, matched without regard to case.</p></div>
 <div class="member" id="moonfetch-stream-headers"><pre class="sig">fn Stream::headers(Self) -&gt; Array[(String, String)]</pre></div>
 <div class="member" id="moonfetch-stream-reason"><pre class="sig">fn Stream::reason(Self) -&gt; String</pre></div>
+<div class="member" id="moonfetch-stream-sse"><pre class="sig">fn Stream::sse(Self, raw? : Bool) -&gt; SseStream</pre><p>Wrap a [<code>Stream</code>] as an incremental [<code>SseStream</code>].</p></div>
 <div class="member" id="moonfetch-stream-status"><pre class="sig">fn Stream::status(Self) -&gt; Int32</pre></div>
 <div class="member" id="moonfetch-stream-url"><pre class="sig">fn Stream::url(Self) -&gt; String</pre></div>
 <div class="member" id="moonfetch-stream-version"><pre class="sig">fn Stream::version(Self) -&gt; String</pre><p>Empty on this host: it does not say which version answered.</p></div>

@@ -165,10 +165,7 @@ pub async fn Jar::store(
   defer self.lock.release()
   let kept = self.store.val.copy()
   for value in values {
-    let parsed = match @cookie.Cookie::decode(value) {
-      Some(cookie) => cookie
-      None => continue
-    }
+    let parsed = @cookie.Cookie::decode(value) catch { _ => continue }
     guard parsed.name != "" else { continue }
     let (domain, host_only) = match cookie_domain(url, parsed.domain) {
       Some(pair) => pair

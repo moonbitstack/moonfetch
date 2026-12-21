@@ -1,6 +1,6 @@
 name = "moonbitstack/moonfetch"
 
-version = "0.3.1"
+version = "0.3.2"
 
 readme = "README.md"
 
@@ -72,20 +72,20 @@ description = "An HTTP and WebSocket client for MoonBit, on native, wasm and the
 source = "src"
 
 import {
-  "moonbitstack/moonnet@0.4.2",
-  "moonbitstack/moontls@0.10.8",
-  "moonbitstack/mooncred@0.9.2",
-  "moonbitstack/moonhttp@0.16.4",
-  "moonbitstack/moonvar@0.3.4",
-  "moonbitstack/moonjson@0.5.3",
-  "moonbitstack/moonurl@0.3.4",
-  "moonbitstack/moonzip@0.5.2",
-  "moonbitstack/moonbase@0.5.3",
-  "moonbitstack/moonmime@0.3.3",
+  "moonbitstack/moonnet@0.4.3",
+  "moonbitstack/moontls@0.10.9",
+  "moonbitstack/mooncred@0.9.3",
+  "moonbitstack/moonhttp@0.17.0",
+  "moonbitstack/moonvar@0.3.5",
+  "moonbitstack/moonjson@0.5.5",
+  "moonbitstack/moonurl@0.3.5",
+  "moonbitstack/moonzip@0.6.0",
+  "moonbitstack/moonbase@0.6.0",
+  "moonbitstack/moonmime@0.3.4",
   "moonbitstack/moondate@0.2.3",
-  "moonbitstack/mooncrypt@0.5.4",
+  "moonbitstack/mooncrypt@0.5.5",
   "moonbitstack/moonseed@0.2.2",
-  "moonbitstack/moonpool@0.5.2",
-  "moonbitstack/moonkart@0.2.6",
+  "moonbitstack/moonpool@0.5.4",
+  "moonbitstack/moonkart@0.2.8",
   "moonbitlang/async@0.22.11",
 }

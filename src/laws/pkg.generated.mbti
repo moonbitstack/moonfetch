@@ -1,0 +1,17 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "moonbitstack/moonfetch/laws"
+
+// Values
+pub fn clamp_max_redirects(Int32) -> Int32
+
+pub fn remaining_body_limit(Int32, Int32) -> Int32
+
+pub fn valid_timeout_ms(Int32) -> Bool
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

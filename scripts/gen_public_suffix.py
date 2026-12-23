@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Copyright 2026 Leo Cheng
 # SPDX-License-Identifier: Apache-2.0
-"""Generate src/psl_data.mbt from the Public Suffix List.
+"""Generate src/psldata.mbt from the Public Suffix List.
 
 The list is pinned by the VERSION line written into the generated file; rerun this
 script against a newer list and commit both. Only the ICANN section is used: a
@@ -15,7 +15,7 @@ import sys
 import urllib.request
 
 URL = "https://publicsuffix.org/list/public_suffix_list.dat"
-OUT = "src/psl_data.mbt"
+OUT = "src/psldata.mbt"
 
 
 def labels(text):

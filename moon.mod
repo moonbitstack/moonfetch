@@ -1,6 +1,6 @@
 name = "moonbitstack/moonfetch"
 
-version = "0.3.2"
+version = "0.4.0"
 
 readme = "README.md"
 
@@ -64,7 +64,9 @@ keywords = [
   "rfc9113",
   "rfc7838",
   "alt-svc",
-  "moonbit",
+  "undici",
+  "curl",
+  "aiohttp",
 ]
 
 description = "An HTTP and WebSocket client for MoonBit, on native, wasm and the browser."

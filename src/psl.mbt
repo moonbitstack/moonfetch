@@ -26,7 +26,7 @@ fn listed(rules : Array[String], key : String) -> Bool {
 /// register. A single-label name counts, which keeps `localhost` and an internal `intranet`
 /// from being a cookie domain.
 ///
-/// The rules are the ICANN section of the Public Suffix List in `psl_data.mbt`; wildcards
+/// The rules are the ICANN section of the Public Suffix List in `psldata.mbt`; wildcards
 /// (`*.ck`) and exceptions (`!www.ck`) are read as the list's algorithm reads them.
 fn is_public_suffix(host : StringView) -> Bool {
   let text = host.to_owned()

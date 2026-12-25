@@ -170,13 +170,9 @@ between.</p>
 <ul class="variants"><li>Empty</li><li>Text(String)</li><li>Bytes(Bytes)</li><li>Json(@json.Json)</li><li>Form(Array[(String, String)])</li><li>Multipart(Array[Part])</li><li>Stream(Source)</li></ul>
 </div>
 <div class="entry" id="moonfetch-cachedtransport">
-<h3><span class="kind">struct</span>CachedTransport</h3>
-<p>Caching [<code>HttpTransport</code>] decorator backed by <code>@moonkart.Cache</code> (LRU + TTL).
+<h3><span class="kind">type</span>CachedTransport</h3>
 
-Only caches <code>GET</code> requests that return status <code>200</code> and do not carry
-<code>Cache-Control: no-store</code> on either request or response.</p>
-<pre class="sig">struct CachedTransport {</pre>
-<ul class="variants"><li>// private fields</li></ul>
+<pre class="sig">type CachedTransport</pre>
 <p>Implements <code>HttpTransport</code>.</p>
 <div class="member" id="moonfetch-cachedtransport-invalidate-all"><pre class="sig">fn CachedTransport::invalidate_all(Self) -&gt; Unit</pre><p>Invalidate all cached responses.</p></div>
 <div class="member" id="moonfetch-cachedtransport-new"><pre class="sig">fn CachedTransport::new(&amp;HttpTransport, cap? : Int64, ttl_ms? : Int64, clock? : () -&gt; Int64) -&gt; Self</pre><p>Wrap <code>inner</code> with an in-memory LRU + TTL response cache.</p></div>
@@ -219,13 +215,9 @@ not answer on the datagram, as a browser's Alt-Svc does without the cache.
 by <code>http2</code>.</p></div>
 </div>
 <div class="entry" id="moonfetch-jar">
-<h3><span class="kind">struct</span>Jar</h3>
-<p>A cookie store for a <code>Client</code> (RFC 6265bis).
+<h3><span class="kind">type</span>Jar</h3>
 
-One jar may be shared by several clients and by tasks: every change goes through a lock.
-Persistence is not part of it — a jar lives as long as the process does.</p>
-<pre class="sig">struct Jar {</pre>
-<ul class="variants"><li>// private fields</li></ul>
+<pre class="sig">type Jar</pre>
 <div class="member" id="moonfetch-jar-clear"><pre class="sig">fn Jar::clear(Self) -&gt; Unit</pre></div>
 <div class="member" id="moonfetch-jar-new"><pre class="sig">fn Jar::new() -&gt; Self</pre><p>An empty jar.</p></div>
 <div class="member" id="moonfetch-jar-size"><pre class="sig">fn Jar::size(Self) -&gt; Int32</pre><p>How many cookies the jar holds.</p></div>
@@ -243,10 +235,9 @@ than after the allocation.</p>
 <div class="member" id="moonfetch-limits-new"><pre class="sig">fn Limits::new(head? : Int32, fields? : Int32, body? : Int32) -&gt; Self</pre><p>The same bounds with some replaced.</p></div>
 </div>
 <div class="entry" id="moonfetch-mocktransport">
-<h3><span class="kind">struct</span>MockTransport</h3>
-<p>In-memory mock [<code>HttpTransport</code>] for deterministic zero-network tests.</p>
-<pre class="sig">struct MockTransport {</pre>
-<ul class="variants"><li>// private fields</li></ul>
+<h3><span class="kind">type</span>MockTransport</h3>
+
+<pre class="sig">type MockTransport</pre>
 <p>Implements <code>HttpTransport</code>.</p>
 <div class="member" id="moonfetch-mocktransport-new"><pre class="sig">fn MockTransport::new(async (Request) -&gt; Response) -&gt; Self</pre><p>Create a [<code>MockTransport</code>] from an async handler.</p></div>
 </div>
@@ -312,22 +303,16 @@ chunking and no close-delimited body. A source that ends early or runs long fail
 request.</p></div>
 </div>
 <div class="entry" id="moonfetch-ssestream">
-<h3><span class="kind">struct</span>SseStream</h3>
-<p>Incremental Server-Sent Events reader layered over a [<code>Stream</code>].</p>
-<pre class="sig">struct SseStream {</pre>
-<ul class="variants"><li>// private fields</li></ul>
+<h3><span class="kind">type</span>SseStream</h3>
+
+<pre class="sig">type SseStream</pre>
 <div class="member" id="moonfetch-ssestream-close"><pre class="sig">fn SseStream::close(Self) -&gt; Unit</pre><p>Close the underlying HTTP [<code>Stream</code>].</p></div>
 <div class="member" id="moonfetch-ssestream-last-id"><pre class="sig">fn SseStream::last_id(Self) -&gt; String?</pre><p>Return the most recent <code>Last-Event-ID</code> seen on the stream.</p></div>
 </div>
 <div class="entry" id="moonfetch-stream">
-<h3><span class="kind">struct</span>Stream</h3>
-<p>A response whose body is read a piece at a time, for a body too large to hold or one that
-never ends: a server-sent event feed, a download that is written as it comes.
+<h3><span class="kind">type</span>Stream</h3>
 
-One task reads one stream. <code>close</code> gives up the rest; a program that just drops it leaves
-the exchange unfinished until the client is closed.</p>
-<pre class="sig">struct Stream {</pre>
-<ul class="variants"><li>// private fields</li></ul>
+<pre class="sig">type Stream</pre>
 <div class="member" id="moonfetch-stream-close"><pre class="sig">fn Stream::close(Self) -&gt; Unit</pre><p>Give up the rest of the body: an HTTP/2 stream is reset, an HTTP/1.1 connection is closed.</p></div>
 <div class="member" id="moonfetch-stream-header"><pre class="sig">fn Stream::header(Self, StringView) -&gt; String?</pre><p>The first value of the header <code>name</code>, matched without regard to case.</p></div>
 <div class="member" id="moonfetch-stream-headers"><pre class="sig">fn Stream::headers(Self) -&gt; Array[(String, String)]</pre></div>
@@ -365,10 +350,9 @@ frame's type and the flags it carries.</p>
 <ul class="variants"><li>Text(String)</li><li>Binary(Bytes)</li><li>Close(status~ : Int32, reason~ : Bytes)</li></ul>
 </div>
 <div class="entry" id="ws-websocket">
-<h3><span class="kind">struct</span>WebSocket</h3>
-<p>A WebSocket, open and ready.</p>
-<pre class="sig">struct WebSocket {</pre>
-<ul class="variants"><li>// private fields</li></ul>
+<h3><span class="kind">type</span>WebSocket</h3>
+
+<pre class="sig">type WebSocket</pre>
 <div class="member" id="ws-websocket-is-closed"><pre class="sig">fn WebSocket::is_closed(Self) -&gt; Bool</pre><p>Whether the connection has been closed.</p></div>
 <div class="member" id="ws-websocket-protocol"><pre class="sig">fn WebSocket::protocol(Self) -&gt; String?</pre><p>The subprotocol the server chose, if any.</p></div>
 </div>

@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "moonbitstack/moonfetch/ws"
 
 import {
@@ -21,9 +21,7 @@ pub(all) enum Message {
   Close(status~ : Int32, reason~ : Bytes)
 }
 
-pub struct WebSocket {
-  // private fields
-}
+type WebSocket
 pub async fn WebSocket::close(Self, status? : Int32, reason? : String) -> Unit
 pub fn WebSocket::is_closed(Self) -> Bool
 pub fn WebSocket::protocol(Self) -> String?

@@ -35,12 +35,12 @@ pub(all) suberror Refused {
 
 ///|
 /// A WebSocket, open and ready.
-pub struct WebSocket {
-  priv conn : @tcp.Conn
+struct WebSocket {
+  conn : @tcp.Conn
   /// Bytes that came in behind the handshake's last line: the first frames may already be here.
-  priv mut held : Buffer
-  priv protocol_ : String?
-  priv mut closed : Bool
+  mut held : Buffer
+  protocol_ : String?
+  mut closed : Bool
 }
 
 ///|

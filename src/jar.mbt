@@ -28,9 +28,9 @@ let per_jar : Int32 = 3000
 ///
 /// One jar may be shared by several clients and by tasks: every change goes through a lock.
 /// Persistence is not part of it — a jar lives as long as the process does.
-pub struct Jar {
-  priv lock : @async.Mutex
-  priv store : Ref[Array[Stored]]
+struct Jar {
+  lock : @async.Mutex
+  store : Ref[Array[Stored]]
 }
 
 ///|

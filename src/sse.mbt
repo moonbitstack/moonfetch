@@ -3,12 +3,12 @@
 
 ///|
 /// Incremental Server-Sent Events reader layered over a [`Stream`].
-pub struct SseStream {
-  priv stream : Stream
-  priv parser : @sse.Parser
-  priv buf : Array[@sse.Event]
-  priv mut pos : Int32
-  priv mut done : Bool
+struct SseStream {
+  stream : Stream
+  parser : @sse.Parser
+  buf : Array[@sse.Event]
+  mut pos : Int32
+  mut done : Bool
 }
 
 ///|

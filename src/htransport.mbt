@@ -36,8 +36,8 @@ pub(open) trait HttpTransport {
 
 ///|
 /// In-memory mock [`HttpTransport`] for deterministic zero-network tests.
-pub struct MockTransport {
-  priv handler : async (Request) -> Response
+struct MockTransport {
+  handler : async (Request) -> Response
 }
 
 ///|
@@ -69,9 +69,9 @@ fn has_no_store(headers : Array[(String, String)]) -> Bool {
 ///
 /// Only caches `GET` requests that return status `200` and do not carry
 /// `Cache-Control: no-store` on either request or response.
-pub struct CachedTransport {
-  priv inner : &HttpTransport
-  priv cache : @moonkart.Cache[String, Response]
+struct CachedTransport {
+  inner : &HttpTransport
+  cache : @moonkart.Cache[String, Response]
 }
 
 ///|

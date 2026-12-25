@@ -16,15 +16,15 @@ priv enum StreamBody {
 ///
 /// One task reads one stream. `close` gives up the rest; a program that just drops it leaves
 /// the exchange unfinished until the client is closed.
-pub struct Stream {
-  priv status_ : Int32
-  priv reason_ : String
-  priv version_ : String
-  priv headers_ : Array[(String, String)]
-  priv url_ : String
-  priv timeout_ : Int32?
-  priv limit_ : Int32
-  priv mut body_ : StreamBody
+struct Stream {
+  status_ : Int32
+  reason_ : String
+  version_ : String
+  headers_ : Array[(String, String)]
+  url_ : String
+  timeout_ : Int32?
+  limit_ : Int32
+  mut body_ : StreamBody
 }
 
 ///|

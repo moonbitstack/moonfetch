@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "moonbitstack/moonfetch"
 
 import {
@@ -75,9 +75,7 @@ pub fn Body::not_equal(Self, Self) -> Bool
 pub fn Body::to_repr(Self) -> @debug.Repr
 pub impl @debug.Debug for Body
 
-pub struct CachedTransport {
-  // private fields
-}
+type CachedTransport
 pub fn CachedTransport::invalidate_all(Self) -> Unit
 pub fn CachedTransport::new(&HttpTransport, cap? : Int64, ttl_ms? : Int64, clock? : () -> Int64) -> Self
 pub fn CachedTransport::size(Self) -> Int64
@@ -103,9 +101,7 @@ pub async fn Client::request(Self, @method.Method, StringView, query? : Array[(S
 pub async fn Client::stream(Self, @method.Method, StringView, query? : Array[(String, String)], headers? : Array[(String, String)], body? : Body, timeout? : Int32, redirects? : Int32) -> Stream
 pub impl HttpTransport for Client
 
-pub struct Jar {
-  // private fields
-}
+type Jar
 pub fn Jar::clear(Self) -> Unit
 pub async fn Jar::cookies(Self, @moonurl.Url) -> String
 pub fn Jar::new() -> Self
@@ -119,9 +115,7 @@ pub(all) struct Limits {
 }
 pub fn Limits::new(head? : Int32, fields? : Int32, body? : Int32) -> Self
 
-pub struct MockTransport {
-  // private fields
-}
+type MockTransport
 pub fn MockTransport::new(async (Request) -> Response) -> Self
 pub impl HttpTransport for MockTransport
 
@@ -195,16 +189,12 @@ pub fn Source::to_repr(Self) -> @debug.Repr
 pub impl Eq for Source
 pub impl @debug.Debug for Source
 
-pub struct SseStream {
-  // private fields
-}
+type SseStream
 pub fn SseStream::close(Self) -> Unit
 pub fn SseStream::last_id(Self) -> String?
 pub async fn SseStream::next(Self) -> @sse.Event?
 
-pub struct Stream {
-  // private fields
-}
+type Stream
 pub async fn Stream::bytes(Self, limit? : Int32) -> Bytes
 pub fn Stream::close(Self) -> Unit
 pub fn Stream::header(Self, StringView) -> String?

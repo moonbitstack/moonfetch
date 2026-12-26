@@ -37,6 +37,7 @@ struct Client {
   pool : Pool
   jar : Jar?
   proxy : Proxy?
+  transport : &HttpTransport?
 }
 
 ///|
@@ -69,6 +70,7 @@ pub fn Client::new(
   jar? : Jar,
   proxy? : Proxy,
   tls? : @tls.Client,
+  transport? : &HttpTransport,
 ) -> Client raise Refused {
   let base = match base_url {
     Some(text) => {
@@ -96,6 +98,7 @@ pub fn Client::new(
     pool: Pool::new(idle),
     jar,
     proxy,
+    transport,
   }
 }
 
@@ -343,6 +346,28 @@ async fn Client::send(
   fields : Array[(String, String)],
   body : Body,
 ) -> Response {
+  match self.transport {
+    Some(tr) => {
+      let all = fields.copy()
+      if self.jar is Some(jar) && !has(all, "cookie") {
+        let kept = jar.cookies(url)
+        if kept != "" {
+          all.push(("cookie", kept))
+        }
+      }
+      let resp = tr.round_trip(
+        Request::new(verb, url.encode(), headers=all, body~),
+      )
+      if self.jar is Some(jar) {
+        jar.store(
+          url,
+          resp.headers.filter(h => h.0.to_lower() == "set-cookie").map(h => h.1),
+        )
+      }
+      return resp
+    }
+    None => ()
+  }
   let (out, decoding) = self.pack(verb, url, fields, body, decode=true)
   let reply = self.exchange(Origin::of(url), out)
   self.settle(url, reply, decoding)

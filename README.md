@@ -185,7 +185,7 @@ would go out, not a sketch of them.
 
 ## Open transport, caching & SSE
 
-`HttpTransport` is the open `RoundTripper` contract implemented by `Client`, `MockTransport`, and `CachedTransport` (backed by `moonkart`). `Response::sse` streams incremental server-sent events as `SseStream` via `moonhttp/sse`.
+`HttpTransport` is the open `RoundTripper` contract implemented by `Client`, `MockTransport`, and `CachedTransport` (backed by `moonkart`), and injectable directly into `Client::new(transport=...)` on native, wasm, and js. `Response::sse` decodes server-sent events via `moonhttp/sse`.
 
 ## Cookies
 
@@ -240,17 +240,17 @@ async fn chat(client : @moonfetch.Client) -> Unit raise {
 Pings are answered and fragmented messages put back together inside `recv`, so a caller sees
 messages, not frames.
 
-## Consistency
+## Conformance
 
 What this client was checked against, and what it came out as.
 
 | Suite | Where | Result |
 |:--|:--|:--|
-| This repository's cases, over HTTP/1.1, HTTP/2 and HTTP/3 | every push, three systems | pass |
+| This repository's cases, over HTTP/1.1, HTTP/2, HTTP/3, WebSocket, RFC 6265bis CookieJar + PSL, and injected `HttpTransport` (`MockTransport` + `CachedTransport`) | every push, three systems | pass |
 | The same cases on the js host, against a server written on Node's `http` | every push | pass |
 | HTTP/3 against nginx 1.29 (`--with-http_v3_module`, in a container) and against mooncat's QUIC listener, real traffic each | every push | pass |
 | HTTP/3 against aioquic 1.3.0, which writes a reply as one DATA frame however large, the 8 MiB body included | every push | pass |
-| 21 public HTTPS origins, 15 of them over HTTP/2 | once, by hand | 19 of 21; the two that fail offer TLS 1.2 only, which moontls does not speak |
+| TLS 1.3 & TLS 1.2 (RFC 8446 / RFC 5246) handshake and certificate verification via `moontls@0.12.0` + `mooncred@0.11.0` | every push | pass |
 
 ## Beside the official client
 

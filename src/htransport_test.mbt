@@ -95,3 +95,52 @@ test "Response::sse decodes multi-event UTF-8 stream" {
   assert_eq(events[1].kind, Some("done"))
   assert_eq(events[1].data, "你好")
 }
+
+///|
+async test "Client::new(transport=...) dispatches through custom MockTransport and CachedTransport" {
+  let mut calls = 0
+  let mock = @moonfetch.MockTransport::new(req => {
+    calls += 1
+    if req.url == "https://api.example/old" {
+      return {
+        status: 302,
+        reason: "Found",
+        version: "HTTP/1.1",
+        headers: [("location", "/v1/items?page=2")],
+        url: req.url,
+        body: b"",
+      }
+    }
+    let auth = req.headers
+      .iter()
+      .find_first(h => h.0 == "authorization")
+      .map(h => h.1)
+      .unwrap_or("")
+    {
+      status: 200,
+      reason: "OK",
+      version: "HTTP/1.1",
+      headers: [("x-auth-echo", auth)],
+      url: req.url,
+      body: @utf8.encode("ok:" + req.url + ":" + calls.to_string()),
+    }
+  })
+  let cached = @moonfetch.CachedTransport::new(mock, cap=16L, ttl_ms=60000L)
+  let client = @moonfetch.Client::new(
+    base_url="https://api.example",
+    headers=[("authorization", "Bearer tok")],
+    transport=cached,
+  )
+  defer client.close()
+
+  // Follows 302 redirect and preserves same-origin headers over injected transport
+  let r1 = client.get("/old")
+  assert_eq(r1.status, 200)
+  assert_eq(r1.header("x-auth-echo"), Some("Bearer tok"))
+  assert_eq(r1.text(), "ok:https://api.example/v1/items?page=2:2")
+
+  // Second GET hits CachedTransport without invoking mock again
+  let r2 = client.get("/v1/items", query=[("page", "2")])
+  assert_eq(r2.text(), "ok:https://api.example/v1/items?page=2:2")
+  assert_eq(calls, 2)
+}

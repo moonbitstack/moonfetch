@@ -49,6 +49,7 @@ pub struct Client {
   redirects : Int32
   credentials : Credentials
   limits : Limits
+  transport : &HttpTransport?
 }
 
 ///|
@@ -60,6 +61,7 @@ pub fn Client::new(
   redirects~ : Int32 = redirects,
   credentials~ : Credentials = SameOrigin,
   limits~ : Limits = limits,
+  transport? : &HttpTransport,
 ) -> Client raise Refused {
   let base = match base_url {
     Some(text) => {
@@ -76,6 +78,7 @@ pub fn Client::new(
     redirects,
     credentials,
     limits,
+    transport,
   }
 }
 
@@ -96,6 +99,13 @@ async fn Client::send(
   body : Body,
   timeout : Int32?,
 ) -> Response {
+  match self.transport {
+    Some(tr) =>
+      return tr.round_trip(
+        Request::new(verb, url.encode(), headers=fields, body~, timeout?),
+      )
+    None => ()
+  }
   // `fetch` writes the length itself, and a page may not set it either.
   let (all, payload) = prepared(body, fields)
   let all = without(all, ["content-length"])

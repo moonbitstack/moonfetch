@@ -198,7 +198,7 @@ so there is no pool, jar or proxy here: <code>close</code> has nothing to close.
 <pre class="sig">type Client</pre>
 <p>Implements <code>HttpTransport</code>.</p>
 <div class="member" id="moonfetch-client-close"><pre class="sig">fn Client::close(Self) -&gt; Unit</pre><p>Close every connection the client keeps.</p></div>
-<div class="member" id="moonfetch-client-new"><pre class="sig">fn Client::new(base_url? : String, headers? : Array[(String, String)], timeout? : Int32?, redirects? : Int32, http2? : Bool, compression? : Bool, http3? : Bool, idle? : Int32, h2c? : Bool, limits? : Limits, jar? : Jar, proxy? : Proxy, tls? : @tls.Client) -&gt; Self raise Refused</pre><p>A client.
+<div class="member" id="moonfetch-client-new"><pre class="sig">fn Client::new(base_url? : String, headers? : Array[(String, String)], timeout? : Int32?, redirects? : Int32, http2? : Bool, compression? : Bool, http3? : Bool, idle? : Int32, h2c? : Bool, limits? : Limits, jar? : Jar, proxy? : Proxy, tls? : @tls.Client, transport? : &amp;HttpTransport) -&gt; Self raise Refused</pre><p>A client.
 
 <code>base_url</code> is the prefix relative URLs are joined to, as httpx joins them: its path is kept,
 so <code>/users</code> under <code>https://a.example/api</code> is <code>https://a.example/api/users</code>. <code>headers</code> go on

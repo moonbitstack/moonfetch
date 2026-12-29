@@ -51,7 +51,7 @@
 
     <main class="page">
       <header class="masthead">
-        <p class="eyebrow">API reference · <span data-fill="items">65</span> items</p>
+        <p class="eyebrow">API reference · <span data-fill="items">111</span> items</p>
         <h1>The published surface.</h1>
         <p class="lede">
           Everything <code>moonfetch</code> publishes, in the order the interface files list it. The
@@ -71,30 +71,49 @@
           <h2>Packages</h2>
           <ol>
             <li><a href="#moonfetch-top">moonfetch</a><ol class="sub">
+<li><a href="#moonfetch-bearer-middleware">bearer_middleware</a></li>
+<li><a href="#moonfetch-chain">chain</a></li>
+<li><a href="#moonfetch-config">config</a></li>
+<li><a href="#moonfetch-decode-body">decode_body</a></li>
 <li><a href="#moonfetch-frames">frames</a></li>
+<li><a href="#moonfetch-header-middleware">header_middleware</a></li>
 <li><a href="#moonfetch-idle">idle</a></li>
+<li><a href="#moonfetch-is-retryable-request">is_retryable_request</a></li>
 <li><a href="#moonfetch-limits">limits</a></li>
+<li><a href="#moonfetch-parse-retry-after">parse_retry_after</a></li>
 <li><a href="#moonfetch-redirects">redirects</a></li>
+<li><a href="#moonfetch-sign-middleware">sign_middleware</a></li>
 <li><a href="#moonfetch-timeout">timeout</a></li>
+<li><a href="#moonfetch-trace-middleware">trace_middleware</a></li>
 <li><a href="#moonfetch-wire">wire</a></li>
 <li><a href="#moonfetch-refused">Refused</a></li>
 <li><a href="#moonfetch-body">Body</a></li>
 <li><a href="#moonfetch-cachedtransport">CachedTransport</a></li>
+<li><a href="#moonfetch-cassettemode">CassetteMode</a></li>
+<li><a href="#moonfetch-cassettetransport">CassetteTransport</a></li>
 <li><a href="#moonfetch-chunk">Chunk</a></li>
 <li><a href="#moonfetch-client">Client</a></li>
+<li><a href="#moonfetch-config">Config</a></li>
+<li><a href="#moonfetch-download">Download</a></li>
+<li><a href="#moonfetch-entry">Entry</a></li>
 <li><a href="#moonfetch-jar">Jar</a></li>
 <li><a href="#moonfetch-limits">Limits</a></li>
+<li><a href="#moonfetch-middleware">Middleware</a></li>
+<li><a href="#moonfetch-mockrouter">MockRouter</a></li>
 <li><a href="#moonfetch-mocktransport">MockTransport</a></li>
 <li><a href="#moonfetch-part">Part</a></li>
 <li><a href="#moonfetch-proxy">Proxy</a></li>
 <li><a href="#moonfetch-request">Request</a></li>
 <li><a href="#moonfetch-response">Response</a></li>
 <li><a href="#moonfetch-source">Source</a></li>
+<li><a href="#moonfetch-sseclient">SseClient</a></li>
 <li><a href="#moonfetch-ssestream">SseStream</a></li>
 <li><a href="#moonfetch-stream">Stream</a></li>
+<li><a href="#moonfetch-wardtransport">WardTransport</a></li>
 <li><a href="#moonfetch-wire">Wire</a></li>
 </ol></li>
 <li><a href="#ws-top">ws</a><ol class="sub">
+<li><a href="#ws-extended-connect-headers">extended_connect_headers</a></li>
 <li><a href="#ws-refused">Refused</a></li>
 <li><a href="#ws-message">Message</a></li>
 <li><a href="#ws-websocket">WebSocket</a></li>
@@ -111,6 +130,25 @@
           <section class="band" id="moonfetch-top">
 <div class="band-head"><h2>moonfetch</h2><span class="route">moonbitstack/moonfetch</span></div>
 <p>The client, the request it sends, the response it reads, and the values both are made of.</p>
+<div class="entry" id="moonfetch-bearer-middleware">
+<h3><span class="kind">fn</span>bearer_middleware</h3>
+<p>Attach a Bearer token and refresh once on <code>401 Unauthorized</code>.</p><pre class="sig">fn bearer_middleware(() -&gt; String, refresh? : async () -&gt; String) -&gt; Middleware</pre>
+</div>
+<div class="entry" id="moonfetch-chain">
+<h3><span class="kind">fn</span>chain</h3>
+<p>Apply a list of middlewares in declaration order (first middleware runs outermost).</p><pre class="sig">fn chain(&amp;HttpTransport, ArrayView[Middleware]) -&gt; &amp;HttpTransport</pre>
+</div>
+<div class="entry" id="moonfetch-config">
+<h3><span class="kind">let</span>config</h3>
+<p>Standard preset configuration for <code>Client</code>.</p><pre class="sig">let config : Config</pre>
+</div>
+<div class="entry" id="moonfetch-decode-body">
+<h3><span class="kind">fn</span>decode_body</h3>
+<p>Undo <code>Content-Encoding</code> layers in reverse order (RFC 9110 §8.4) with streaming bomb guard.
+
+Supports <code>gzip</code>, <code>deflate</code> (zlib or bare DEFLATE), <code>br</code>, and <code>zstd</code>. Stops immediately and
+raises <code>Refused::Exceeded</code> if the expanded output passes <code>limit</code>.</p><pre class="sig">fn decode_body(Array[(String, String)], Bytes, limit? : Int32) -&gt; (Array[(String, String)], Bytes) raise</pre>
+</div>
 <div class="entry" id="moonfetch-frames">
 <h3><span class="kind">fn</span>frames</h3>
 <p>The frames an HTTP/2 request is written as: the connection preface, this side's settings, and
@@ -119,29 +157,43 @@ the HEADERS and DATA frames of the exchange.
 The connection is a fresh one, so the field section is encoded against the static table alone,
 which is what a first request on a connection looks like.</p><pre class="sig">fn frames(@method.Method, StringView, query? : Array[(String, String)], headers? : Array[(String, String)], body? : Body) -&gt; Wire raise</pre>
 </div>
+<div class="entry" id="moonfetch-header-middleware">
+<h3><span class="kind">fn</span>header_middleware</h3>
+<p>Inject default headers on every request without overriding headers already present.</p><pre class="sig">fn header_middleware(Array[(String, String)]) -&gt; Middleware</pre>
+</div>
 <div class="entry" id="moonfetch-idle">
 <h3><span class="kind">let</span>idle</h3>
 <p>How many idle HTTP/1.1 connections are kept per origin: urllib3's 10.</p><pre class="sig">let idle : Int32</pre>
 </div>
+<div class="entry" id="moonfetch-is-retryable-request">
+<h3><span class="kind">fn</span>is_retryable_request</h3>
+<p>Whether <code>req</code> may safely be retried on transient failure or <code>429</code>/<code>503</code>.
+
+Non-idempotent methods (<code>POST</code>, <code>PATCH</code>) are only retried when carrying <code>Idempotency-Key</code>.</p><pre class="sig">fn is_retryable_request(Request) -&gt; Bool</pre>
+</div>
 <div class="entry" id="moonfetch-limits">
 <h3><span class="kind">let</span>limits</h3>
-<p>The bounds a client uses when none are given: a 64 KiB head, 256 fields, and a 32 MiB body.
-
-No client of the common ones bounds a body by default; a library that returns a <code>Response</code>
-with the whole body in memory has to, or one answer can exhaust the process. 32 MiB covers
-the API payloads a buffered call is for; anything larger is read as a <code>Stream</code>, which is not
-bounded.</p><pre class="sig">let limits : Limits</pre>
+<p>Default bounds: 64 KiB head, 256 fields, 32 MiB wire body, 32 MiB decompressed body.</p><pre class="sig">let limits : Limits</pre>
+</div>
+<div class="entry" id="moonfetch-parse-retry-after">
+<h3><span class="kind">fn</span>parse_retry_after</h3>
+<p>Parse an RFC 9110 <code>Retry-After</code> header into a <code>@moondate.Span</code> (seconds or HTTP-date).</p><pre class="sig">fn parse_retry_after(StringView, Int64) -&gt; @moondate.Span?</pre>
 </div>
 <div class="entry" id="moonfetch-redirects">
 <h3><span class="kind">let</span>redirects</h3>
-<p>How many redirects are followed when nothing else is said: reqwest's and requests' 10.
-
-A host that hands the redirect to its own stack follows as many as it allows; this is the
-number requests say.</p><pre class="sig">let redirects : Int32</pre>
+<p>How many redirects are followed when nothing else is said: reqwest's and requests' 10.</p><pre class="sig">let redirects : Int32</pre>
+</div>
+<div class="entry" id="moonfetch-sign-middleware">
+<h3><span class="kind">fn</span>sign_middleware</h3>
+<p>Sign each outgoing request before forwarding it down the transport chain.</p><pre class="sig">fn sign_middleware((Request) -&gt; Array[(String, String)]) -&gt; Middleware</pre>
 </div>
 <div class="entry" id="moonfetch-timeout">
 <h3><span class="kind">let</span>timeout</h3>
 <p>How long a request may take when nothing else is said, in milliseconds: httpx's 5 seconds.</p><pre class="sig">let timeout : Int32</pre>
+</div>
+<div class="entry" id="moonfetch-trace-middleware">
+<h3><span class="kind">fn</span>trace_middleware</h3>
+<p>Inject a W3C <code>traceparent</code> header when absent, using the caller's span generator.</p><pre class="sig">fn trace_middleware(() -&gt; String) -&gt; Middleware</pre>
 </div>
 <div class="entry" id="moonfetch-wire">
 <h3><span class="kind">fn</span>wire</h3>
@@ -161,6 +213,7 @@ will not connect, a TLS alert, a response that does not parse.</p>
 <pre class="sig">suberror Refused {</pre>
 <ul class="variants"><li>Status(status~ : Int32, url~ : String)</li><li>Redirects(limit~ : Int32)</li><li>Reset(code~ : Int32)</li><li>Timeout(limit~ : Int32)</li><li>Url(String)</li><li>Exceeded(limit~ : Int32, got~ : Int32)</li><li>Proxy(String)</li></ul>
 <p>Implements <code>Show</code>.</p>
+<div class="member" id="moonfetch-refused-error-class"><pre class="sig">fn Refused::error_class(Self) -&gt; @moonward.ErrorClass</pre></div>
 </div>
 <div class="entry" id="moonfetch-body">
 <h3><span class="kind">enum</span>Body</h3>
@@ -174,9 +227,27 @@ between.</p>
 
 <pre class="sig">type CachedTransport</pre>
 <p>Implements <code>HttpTransport</code>.</p>
-<div class="member" id="moonfetch-cachedtransport-invalidate-all"><pre class="sig">fn CachedTransport::invalidate_all(Self) -&gt; Unit</pre><p>Invalidate all cached responses.</p></div>
-<div class="member" id="moonfetch-cachedtransport-new"><pre class="sig">fn CachedTransport::new(&amp;HttpTransport, cap? : Int64, ttl_ms? : Int64, clock? : () -&gt; Int64) -&gt; Self</pre><p>Wrap <code>inner</code> with an in-memory LRU + TTL response cache.</p></div>
-<div class="member" id="moonfetch-cachedtransport-size"><pre class="sig">fn CachedTransport::size(Self) -&gt; Int64</pre><p>Number of currently cached entries.</p></div>
+<div class="member" id="moonfetch-cachedtransport-invalidate-all"><pre class="sig">fn CachedTransport::invalidate_all(Self) -&gt; Unit</pre><p>Invalidate all cached entries.</p></div>
+<div class="member" id="moonfetch-cachedtransport-new"><pre class="sig">fn CachedTransport::new(&amp;HttpTransport, cap? : Int64, ttl_ms? : Int64, clock? : () -&gt; Int64, shared? : Bool) -&gt; Self</pre><p>Wrap <code>inner</code> with an RFC 9111 LRU + TTL HTTP cache.
+
+<code>clock</code> returns milliseconds since the Unix epoch when injected for deterministic tests.</p></div>
+<div class="member" id="moonfetch-cachedtransport-size"><pre class="sig">fn CachedTransport::size(Self) -&gt; Int64</pre><p>Number of distinct URIs currently cached.</p></div>
+</div>
+<div class="entry" id="moonfetch-cassettemode">
+<h3><span class="kind">enum</span>CassetteMode</h3>
+<p>Recording/replaying mode for [<code>CassetteTransport</code>].</p>
+<pre class="sig">enum CassetteMode {</pre>
+<ul class="variants"><li>Record</li><li>ReplayOnly</li><li>Auto</li></ul>
+</div>
+<div class="entry" id="moonfetch-cassettetransport">
+<h3><span class="kind">type</span>CassetteTransport</h3>
+
+<pre class="sig">type CassetteTransport</pre>
+<p>Implements <code>HttpTransport</code>.</p>
+<div class="member" id="moonfetch-cassettetransport-entries"><pre class="sig">fn CassetteTransport::entries(Self) -&gt; Array[Entry]</pre><p>Return all recorded or loaded cassette entries.</p></div>
+<div class="member" id="moonfetch-cassettetransport-from-json"><pre class="sig">fn CassetteTransport::from_json(&amp;HttpTransport, StringView, mode? : CassetteMode) -&gt; Self raise @moonjson.Refused</pre><p>Load cassette entries from a JSON string produced by <code>to_json</code>.</p></div>
+<div class="member" id="moonfetch-cassettetransport-new"><pre class="sig">fn CassetteTransport::new(&amp;HttpTransport, mode? : CassetteMode, entries? : Array[Entry]) -&gt; Self</pre><p>Wrap <code>inner</code> with a [<code>CassetteTransport</code>].</p></div>
+<div class="member" id="moonfetch-cassettetransport-to-json"><pre class="sig">fn CassetteTransport::to_json(Self) -&gt; String</pre><p>Serialize the cassette to a deterministic JSON string.</p></div>
 </div>
 <div class="entry" id="moonfetch-chunk">
 <h3><span class="kind">enum</span>Chunk</h3>
@@ -196,43 +267,70 @@ is what the host may do with its cookies. <code>limits</code> bounds a buffered 
 The host owns the connections, the cookie store, the proxy settings and the content codings,
 so there is no pool, jar or proxy here: <code>close</code> has nothing to close.</p>
 <pre class="sig">type Client</pre>
-<p>Implements <code>HttpTransport</code>.</p>
+<p>Implements <code>HttpTransport</code>, <code>StreamTransport</code>.</p>
 <div class="member" id="moonfetch-client-close"><pre class="sig">fn Client::close(Self) -&gt; Unit</pre><p>Close every connection the client keeps.</p></div>
-<div class="member" id="moonfetch-client-new"><pre class="sig">fn Client::new(base_url? : String, headers? : Array[(String, String)], timeout? : Int32?, redirects? : Int32, http2? : Bool, compression? : Bool, http3? : Bool, idle? : Int32, h2c? : Bool, limits? : Limits, jar? : Jar, proxy? : Proxy, tls? : @tls.Client, transport? : &amp;HttpTransport) -&gt; Self raise Refused</pre><p>A client.
-
-<code>base_url</code> is the prefix relative URLs are joined to, as httpx joins them: its path is kept,
-so <code>/users</code> under <code>https://a.example/api</code> is <code>https://a.example/api/users</code>. <code>headers</code> go on
-every request. <code>timeout</code> bounds each request, redirects included; <code>None</code> waits for ever.
-<code>redirects</code> caps how many are followed; 0 follows none. <code>http2</code> offers HTTP/2 by ALPN;
-<code>h2c</code> speaks HTTP/2 with prior knowledge over <code>http</code>, where there is no ALPN to ask.
-<code>compression</code> asks for gzip or deflate and decodes what comes back, as httpx and reqwest do;
-a request that names its own <code>accept-encoding</code> gets the body as sent.
-<code>http3</code> speaks HTTP/3 over QUIC where it can, and falls back to TCP for an origin that does
-not answer on the datagram, as a browser's Alt-Svc does without the cache.
-<code>limits</code> bounds what a buffered response may hold. <code>jar</code> keeps cookies across requests.
-<code>proxy</code> sends the connection through an HTTP or SOCKS5 proxy.
-<code>tls</code> judges servers' certificates, the Mozilla roots when not given; its ALPN list is set
-by <code>http2</code>.</p></div>
+<div class="member" id="moonfetch-client-new"><pre class="sig">fn Client::new(base_url? : String, headers? : Array[(String, String)], timeout? : Int32?, redirects? : Int32, http2? : Bool, compression? : Bool, http3? : Bool, idle? : Int32, h2c? : Bool, limits? : Limits, jar? : Jar, proxy? : Proxy, tls? : @tls.Client, transport? : &amp;HttpTransport, config? : Config) -&gt; Self raise Refused</pre><p>A client.</p></div>
+<div class="member" id="moonfetch-client-with-middleware"><pre class="sig">fn Client::with_middleware(Self, ArrayView[Middleware]) -&gt; Self</pre><p>Return a new client wrapper sharing the same settings with <code>middlewares</code> applied to its
+transport seam.</p></div>
+</div>
+<div class="entry" id="moonfetch-config">
+<h3><span class="kind">struct</span>Config</h3>
+<p>Declarative client configuration resolved across <code>Preset &lt; Config &lt; Flat</code> via <code>@moonknob</code>.</p>
+<pre class="sig">struct Config {</pre>
+<ul class="variants"><li>timeout : Int32?</li><li>connect_timeout : Int32?</li><li>read_timeout : Int32?</li><li>idle_timeout : Int64</li><li>redirects : Int32</li><li>http2 : Bool</li><li>http3 : Bool</li><li>h2c : Bool</li><li>compression : Bool</li><li>idle : Int32</li><li>max_conns : Int32</li><li>limits : Limits</li><li>headers : Array[(String, String)]</li></ul>
+<div class="member" id="moonfetch-config-resolve"><pre class="sig">fn Config::resolve(base? : Self, timeout? : Int32?, connect_timeout? : Int32?, read_timeout? : Int32?, idle_timeout? : Int64, redirects? : Int32, http2? : Bool, http3? : Bool, h2c? : Bool, compression? : Bool, idle? : Int32, max_conns? : Int32, limits? : Limits, headers? : Array[(String, String)], wins? : @moonknob.Wins, clash? : @moonknob.OnClash[Self], loc~ : SourceLoc) -&gt; Self</pre><p>Resolve a <code>Config</code> by merging preset, optional base <code>Config</code>, and flat overrides.</p></div>
+</div>
+<div class="entry" id="moonfetch-download">
+<h3><span class="kind">struct</span>Download</h3>
+<p>Result of a resumable <code>Range</code> + <code>If-Range</code> download.</p>
+<pre class="sig">struct Download {</pre>
+<ul class="variants"><li>body : Bytes</li><li>resumed : Bool</li><li>etag : String?</li><li>fetched : Int64</li></ul>
+</div>
+<div class="entry" id="moonfetch-entry">
+<h3><span class="kind">struct</span>Entry</h3>
+<p>One redacted HTTP interaction stored inside a VCR cassette.</p>
+<pre class="sig">struct Entry {</pre>
+<ul class="variants"><li>method_ : String</li><li>url : String</li><li>req_headers : Array[(String, String)]</li><li>status : Int32</li><li>reason : String</li><li>version : String</li><li>resp_headers : Array[(String, String)]</li><li>body : String</li></ul>
 </div>
 <div class="entry" id="moonfetch-jar">
 <h3><span class="kind">type</span>Jar</h3>
 
 <pre class="sig">type Jar</pre>
 <div class="member" id="moonfetch-jar-clear"><pre class="sig">fn Jar::clear(Self) -&gt; Unit</pre></div>
+<div class="member" id="moonfetch-jar-from-json"><pre class="sig">fn Jar::from_json(StringView) -&gt; Self raise @moonjson.Refused</pre><p>Restore a <code>Jar</code> from a JSON snapshot created by <code>Jar::to_json</code>.</p></div>
 <div class="member" id="moonfetch-jar-new"><pre class="sig">fn Jar::new() -&gt; Self</pre><p>An empty jar.</p></div>
 <div class="member" id="moonfetch-jar-size"><pre class="sig">fn Jar::size(Self) -&gt; Int32</pre><p>How many cookies the jar holds.</p></div>
+<div class="member" id="moonfetch-jar-to-json"><pre class="sig">fn Jar::to_json(Self) -&gt; String</pre><p>Serialize all stored cookies to a deterministic JSON string.</p></div>
 </div>
 <div class="entry" id="moonfetch-limits">
 <h3><span class="kind">struct</span>Limits</h3>
 <p>What a client reads of a response before it refuses it.
 
-<code>head</code> bounds the status line and header block, <code>fields</code> the number of header fields, and
-<code>body</code> the body as it arrives, before any content coding is undone. The body bound is
-checked as the octets come in, so a server that would send more is stopped early rather
-than after the allocation.</p>
+<code>head</code> bounds the status line and header block, <code>fields</code> the number of header fields, <code>body</code>
+the wire body before decompression, and <code>decompress</code> the expanded body size so a compression
+bomb is halted while streaming rather than after allocation.</p>
 <pre class="sig">struct Limits {</pre>
-<ul class="variants"><li>head : Int32</li><li>fields : Int32</li><li>body : Int32</li></ul>
-<div class="member" id="moonfetch-limits-new"><pre class="sig">fn Limits::new(head? : Int32, fields? : Int32, body? : Int32) -&gt; Self</pre><p>The same bounds with some replaced.</p></div>
+<ul class="variants"><li>head : Int32</li><li>fields : Int32</li><li>body : Int32</li><li>decompress : Int32</li></ul>
+<div class="member" id="moonfetch-limits-new"><pre class="sig">fn Limits::new(head? : Int32, fields? : Int32, body? : Int32, decompress? : Int32) -&gt; Self</pre><p>The same bounds with some replaced.</p></div>
+</div>
+<div class="entry" id="moonfetch-middleware">
+<h3><span class="kind">struct</span>Middleware</h3>
+<p>A Kleisli middleware transforming one [<code>HttpTransport</code>] into another.</p>
+<pre class="sig">struct Middleware {</pre>
+<ul class="variants"><li>wrap : (&amp;HttpTransport) -&gt; &amp;HttpTransport</li></ul>
+<div class="member" id="moonfetch-middleware-new"><pre class="sig">fn Middleware::new((&amp;HttpTransport) -&gt; &amp;HttpTransport) -&gt; Self</pre><p>Construct a [<code>Middleware</code>] from a transport decorator function.</p></div>
+<div class="member" id="moonfetch-middleware-of"><pre class="sig">fn Middleware::of(async (Request, &amp;HttpTransport) -&gt; Response) -&gt; Self</pre><p>Construct a [<code>Middleware</code>] from an async interceptor <code>(Request, next) -&gt; Response</code>.</p></div>
+</div>
+<div class="entry" id="moonfetch-mockrouter">
+<h3><span class="kind">type</span>MockRouter</h3>
+
+<pre class="sig">type MockRouter</pre>
+<p>Implements <code>HttpTransport</code>.</p>
+<div class="member" id="moonfetch-mockrouter-fault"><pre class="sig">fn MockRouter::fault(Self, @method.Method, String, Error) -&gt; Unit</pre><p>Register a route that raises <code>error</code> when matched.</p></div>
+<div class="member" id="moonfetch-mockrouter-new"><pre class="sig">fn MockRouter::new() -&gt; Self</pre><p>Create an empty [<code>MockRouter</code>].</p></div>
+<div class="member" id="moonfetch-mockrouter-on"><pre class="sig">fn MockRouter::on(Self, @method.Method, String, Response) -&gt; Unit</pre><p>Register a route responding with a single <code>response</code> (supports trailing <code>*</code> prefix matching).</p></div>
+<div class="member" id="moonfetch-mockrouter-sequence"><pre class="sig">fn MockRouter::sequence(Self, @method.Method, String, Array[Response]) -&gt; Unit</pre><p>Register a route returning <code>replies</code> in sequence (last reply repeats when exhausted).</p></div>
+<div class="member" id="moonfetch-mockrouter-unmatched-count"><pre class="sig">fn MockRouter::unmatched_count(Self) -&gt; Int32</pre><p>Number of requests that matched no registered route.</p></div>
 </div>
 <div class="entry" id="moonfetch-mocktransport">
 <h3><span class="kind">type</span>MockTransport</h3>
@@ -268,10 +366,13 @@ resolves it. The user and password, when present, authenticate to the proxy: <co
 </div>
 <div class="entry" id="moonfetch-request">
 <h3><span class="kind">struct</span>Request</h3>
-<p>Unified HTTP request envelope for [<code>HttpTransport</code>].</p>
+<p>Unified HTTP request envelope for [<code>HttpTransport</code>] and [<code>StreamTransport</code>].</p>
 <pre class="sig">struct Request {</pre>
 <ul class="variants"><li>method_ : @method.Method</li><li>url : String</li><li>query : Array[(String, String)]</li><li>headers : Array[(String, String)]</li><li>body : Body</li><li>timeout : Int32?</li><li>redirects : Int32?</li></ul>
+<div class="member" id="moonfetch-request-header"><pre class="sig">fn Request::header(Self, StringView) -&gt; String?</pre><p>Return the first header value matching <code>name</code> case-insensitively.</p></div>
 <div class="member" id="moonfetch-request-new"><pre class="sig">fn Request::new(@method.Method, String, query? : Array[(String, String)], headers? : Array[(String, String)], body? : Body, timeout? : Int32, redirects? : Int32) -&gt; Self</pre><p>Construct a [<code>Request</code>].</p></div>
+<div class="member" id="moonfetch-request-with-header"><pre class="sig">fn Request::with_header(Self, String, String) -&gt; Self</pre><p>Return a copy of this request with <code>name: value</code> replacing any existing header of <code>name</code>.</p></div>
+<div class="member" id="moonfetch-request-without-header"><pre class="sig">fn Request::without_header(Self, StringView) -&gt; Self</pre><p>Return a copy of this request without the named header(s).</p></div>
 </div>
 <div class="entry" id="moonfetch-response">
 <h3><span class="kind">struct</span>Response</h3>
@@ -302,6 +403,15 @@ frames.</p></div>
 chunking and no close-delimited body. A source that ends early or runs long fails the
 request.</p></div>
 </div>
+<div class="entry" id="moonfetch-sseclient">
+<h3><span class="kind">type</span>SseClient</h3>
+
+<pre class="sig">type SseClient</pre>
+<div class="member" id="moonfetch-sseclient-last-id"><pre class="sig">fn SseClient::last_id(Self) -&gt; String?</pre><p>The most recent <code>Last-Event-ID</code> observed across reconnects.</p></div>
+<div class="member" id="moonfetch-sseclient-new"><pre class="sig">fn SseClient::new(&amp;StreamTransport, String, headers? : Array[(String, String)], retry_ms? : Int32, max_reconnects? : Int32, sleep? : async (Int32) -&gt; Unit) -&gt; Self</pre><p>Create a reconnecting [<code>SseClient</code>] over any [<code>StreamTransport</code>].</p></div>
+<div class="member" id="moonfetch-sseclient-next-request"><pre class="sig">fn SseClient::next_request(Self) -&gt; Request</pre><p>Build the request envelope carrying <code>Accept: text/event-stream</code> and <code>Last-Event-ID</code>.</p></div>
+<div class="member" id="moonfetch-sseclient-retry-ms"><pre class="sig">fn SseClient::retry_ms(Self) -&gt; Int32</pre><p>The active reconnect backoff delay in milliseconds.</p></div>
+</div>
 <div class="entry" id="moonfetch-ssestream">
 <h3><span class="kind">type</span>SseStream</h3>
 
@@ -313,7 +423,7 @@ request.</p></div>
 <h3><span class="kind">type</span>Stream</h3>
 
 <pre class="sig">type Stream</pre>
-<div class="member" id="moonfetch-stream-close"><pre class="sig">fn Stream::close(Self) -&gt; Unit</pre><p>Give up the rest of the body: an HTTP/2 stream is reset, an HTTP/1.1 connection is closed.</p></div>
+<div class="member" id="moonfetch-stream-close"><pre class="sig">fn Stream::close(Self) -&gt; Unit</pre><p>Give up the rest of the body: the host cancels the response.</p></div>
 <div class="member" id="moonfetch-stream-header"><pre class="sig">fn Stream::header(Self, StringView) -&gt; String?</pre><p>The first value of the header <code>name</code>, matched without regard to case.</p></div>
 <div class="member" id="moonfetch-stream-headers"><pre class="sig">fn Stream::headers(Self) -&gt; Array[(String, String)]</pre></div>
 <div class="member" id="moonfetch-stream-reason"><pre class="sig">fn Stream::reason(Self) -&gt; String</pre></div>
@@ -321,6 +431,15 @@ request.</p></div>
 <div class="member" id="moonfetch-stream-status"><pre class="sig">fn Stream::status(Self) -&gt; Int32</pre></div>
 <div class="member" id="moonfetch-stream-url"><pre class="sig">fn Stream::url(Self) -&gt; String</pre></div>
 <div class="member" id="moonfetch-stream-version"><pre class="sig">fn Stream::version(Self) -&gt; String</pre><p>Empty on this host: it does not say which version answered.</p></div>
+</div>
+<div class="entry" id="moonfetch-wardtransport">
+<h3><span class="kind">type</span>WardTransport</h3>
+
+<pre class="sig">type WardTransport</pre>
+<p>Implements <code>HttpTransport</code>.</p>
+<div class="member" id="moonfetch-wardtransport-breaker-state"><pre class="sig">fn WardTransport::breaker_state(Self, String) -&gt; @moonward.BreakerState?</pre><p>Return the current circuit breaker state for <code>origin</code>, if breakers are configured.</p></div>
+<div class="member" id="moonfetch-wardtransport-hedge-after"><pre class="sig">fn WardTransport::hedge_after(Self) -&gt; @moondate.Span?</pre><p>Return the configured hedging delay, if enabled.</p></div>
+<div class="member" id="moonfetch-wardtransport-new"><pre class="sig">fn WardTransport::new(&amp;HttpTransport, backoff? : @moonward.Backoff, breaker? : @moonward.StateBreakerConfig, limiter? : @moonward.Bucket, hedge_after? : @moondate.Span, clock? : () -&gt; Int64, sleep? : async (@moondate.Span) -&gt; Unit, random? : (Int32) -&gt; Double) -&gt; Self</pre><p>Wrap <code>inner</code> with <code>@moonward</code> retry, <code>Retry-After</code>, breaker, rate limit, and hedging rules.</p></div>
 </div>
 <div class="entry" id="moonfetch-wire">
 <h3><span class="kind">struct</span>Wire</h3>
@@ -337,6 +456,10 @@ frame's type and the flags it carries.</p>
 <section class="band" id="ws-top">
 <div class="band-head"><h2>ws</h2><span class="route">moonbitstack/moonfetch/ws</span></div>
 <p>A WebSocket client over ws and wss, on the same connections and TLS settings as HTTP.</p>
+<div class="entry" id="ws-extended-connect-headers">
+<h3><span class="kind">fn</span>extended_connect_headers</h3>
+<p>Build HTTP/2 (RFC 8441) / HTTP/3 (RFC 9220) Extended <code>CONNECT</code> headers for WebSocket tunneling.</p><pre class="sig">fn extended_connect_headers(String, String, scheme? : String, protocols? : Array[String], headers? : Array[(String, String)]) -&gt; Array[(String, String)]</pre>
+</div>
 <div class="entry" id="ws-refused">
 <h3><span class="kind">suberror</span>Refused</h3>
 <p>What the WebSocket client refuses.</p>
@@ -353,6 +476,7 @@ frame's type and the flags it carries.</p>
 <h3><span class="kind">type</span>WebSocket</h3>
 
 <pre class="sig">type WebSocket</pre>
+<div class="member" id="ws-websocket-compressed"><pre class="sig">fn WebSocket::compressed(Self) -&gt; Bool</pre><p>Whether <code>permessage-deflate</code> compression was negotiated.</p></div>
 <div class="member" id="ws-websocket-is-closed"><pre class="sig">fn WebSocket::is_closed(Self) -&gt; Bool</pre><p>Whether the connection has been closed.</p></div>
 <div class="member" id="ws-websocket-protocol"><pre class="sig">fn WebSocket::protocol(Self) -&gt; String?</pre><p>The subprotocol the server chose, if any.</p></div>
 </div>

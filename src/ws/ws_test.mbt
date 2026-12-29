@@ -260,3 +260,21 @@ let ws_key : String =
   #|sW+cWIAVPsJVpr56zXfyh2rsHVmhRANCAAT00ZBtHonP1xn/GJlgwCmCRAuEy0j+
   #|Qo9UK336hvjBPNA6cW0CbgnuAkUSrAIrYfTvjq9g/d2KDennCS3KTYzu
   #|-----END PRIVATE KEY-----
+
+///|
+test "extended_connect_headers builds RFC 8441/9220 WebSocket CONNECT pseudo-headers" {
+  let hdrs = @ws.extended_connect_headers(
+    "chat.example:443",
+    "/socket",
+    protocols=["graphql-ws", "json"],
+    headers=[("Authorization", "Bearer tok")],
+  )
+  assert_true(hdrs.contains((":method", "CONNECT")))
+  assert_true(hdrs.contains((":protocol", "websocket")))
+  assert_true(hdrs.contains((":scheme", "https")))
+  assert_true(hdrs.contains((":authority", "chat.example:443")))
+  assert_true(hdrs.contains((":path", "/socket")))
+  assert_true(hdrs.contains(("sec-websocket-version", "13")))
+  assert_true(hdrs.contains(("sec-websocket-protocol", "graphql-ws, json")))
+  assert_true(hdrs.contains(("authorization", "Bearer tok")))
+}

@@ -1,3 +1,11 @@
 predicate valid_max_redirects(n : Int) {
   n >= 0 && n <= 50
 }
+
+predicate valid_retry_count(attempts : Int) {
+  attempts >= 1
+}
+
+predicate non_negative_budget(b : Int) {
+  b >= 0
+}

@@ -2,32 +2,11 @@
 // SPDX-License-Identifier: Apache-2.0
 
 ///|
-/// A cookie as it is kept: the RFC 6265bis state, not the wire form.
-priv struct Stored {
-  name : String
-  value : String
-  domain : String
-  host_only : Bool
-  path : String
-  /// When it dies, in milliseconds since the epoch; `None` is a session cookie.
-  expires : Int64?
-  created : Int64
-  secure : Bool
-}
-
-///|
-/// How many cookies one domain may hold, and how many one jar keeps: the RFC's own advice
-/// (§6.1), which is also what browsers settled on.
-let per_domain : Int32 = 50
-
-///|
-let per_jar : Int32 = 3000
-
-///|
 /// A cookie store for a `Client` (RFC 6265bis).
 ///
 /// One jar may be shared by several clients and by tasks: every change goes through a lock.
-/// Persistence is not part of it — a jar lives as long as the process does.
+/// Uses `@moonurl/psl` for public suffix isolation and supports CHIPS `Partitioned` cookies
+/// plus deterministic JSON snapshot persistence (`to_json` / `from_json`).
 struct Jar {
   lock : @async.Mutex
   store : Ref[Array[Stored]]
@@ -51,109 +30,14 @@ pub fn Jar::size(self : Jar) -> Int32 {
 }
 
 ///|
-fn ip_literal(host : String) -> Bool {
-  if host.contains(":") {
-    return true
-  }
-  let parts = host.split(".").to_array()
-  if parts.length() != 4 {
-    return false
-  }
-  for part in parts {
-    guard part.length() > 0 && part.length() <= 3 else { return false }
-    for c in part {
-      guard c is ('0'..<='9') else { return false }
-    }
-  }
-  true
-}
-
-///|
-/// Whether a cookie set for `domain` may be sent to `host` (RFC 6265bis §5.1.3).
-fn domain_match(host : String, domain : String) -> Bool {
-  if host == domain {
-    return true
-  }
-  guard !ip_literal(host) else { return false }
-  host.has_suffix(".\{domain}")
-}
-
-///|
-fn last_slash(path : StringView) -> Int32 {
-  let mut at = -1
-  for i in 0..<path.length() {
-    if path[i] == '/' {
-      at = i
-    }
-  }
-  at
-}
-
-///|
-/// The directory a request's path is in, which a cookie without `Path` covers (§5.1.4).
-fn default_path(path : StringView) -> String {
-  guard path.has_prefix("/") else { return "/" }
-  let at = last_slash(path)
-  if at <= 0 {
-    return "/"
-  }
-  path[0:at].to_owned()
-}
-
-///|
-/// Whether a cookie with `path` is sent on a request for `request` (§5.1.4).
-fn path_match(request : StringView, path : StringView) -> Bool {
-  if request == path {
-    return true
-  }
-  guard request.has_prefix(path) else { return false }
-  guard path.has_suffix("/") else {
-    return request.length() > path.length() && request[path.length()] == '/'
-  }
-  true
-}
-
-///|
-/// The domain a `Set-Cookie` names, lower-cased and without the leading dot, when it is one
-/// the request may set.
-fn cookie_domain(url : @moonurl.Url, named : String?) -> (String, Bool)? {
-  let host = url.host.unwrap_or("").to_lower()
-  guard host != "" else { return None }
-  match named {
-    None => Some((host, true))
-    Some(text) => {
-      let lower = text.to_lower()
-      let domain = lower.strip_prefix(".").unwrap_or(lower).to_owned()
-      guard domain != "" && !ip_literal(host) else { return None }
-      guard domain_match(host, domain) else { return None }
-      guard !is_public_suffix(domain) else { return None }
-      Some((domain, false))
-    }
-  }
-}
-
-///|
-/// Where the cookie sits in the jar, or `None`.
-fn entry_at(
-  kept : Array[Stored],
-  name : String,
-  domain : String,
-  path : String,
-) -> Int32? {
-  for i, cookie in kept {
-    if cookie.name == name && cookie.domain == domain && cookie.path == path {
-      return Some(i)
-    }
-  }
-  None
-}
-
-///|
 /// Take the cookies out of a response (RFC 6265bis §5.3).
+///
+/// Pass `top_site` to isolate `Partitioned` (CHIPS) cookies by top-level site.
 pub async fn Jar::store(
   self : Jar,
   url : @moonurl.Url,
   values : Array[String],
+  top_site? : String,
 ) -> Unit {
   guard values.length() > 0 else { return }
   let now = @async.now()
@@ -171,7 +55,6 @@ pub async fn Jar::store(
       Some(pair) => pair
       None => continue
     }
-    // A `__Host-` cookie is host-only, secure and rooted at `/`; `__Secure-` must be secure.
     guard !parsed.name.has_prefix("__Host-") ||
       (parsed.secure && host_only && parsed.path == Some("/")) else {
       continue
@@ -179,8 +62,18 @@ pub async fn Jar::store(
     guard !parsed.name.has_prefix("__Secure-") || parsed.secure else {
       continue
     }
+    let partition = if has_partitioned(value) {
+      // CHIPS requires Partitioned cookies to be Secure.
+      guard parsed.secure else { continue }
+      match top_site {
+        Some(site) => Some(site.to_lower())
+        None => Some(url.host.unwrap_or(domain).to_lower())
+      }
+    } else {
+      None
+    }
     let path = parsed.path.unwrap_or(default_path(request_path))
-    let at = entry_at(kept, parsed.name, domain, path)
+    let at = entry_at(kept, parsed.name, domain, path, partition)
     let dead = match parsed.max_age {
       Some(age) =>
         if age <= 0 {
@@ -198,7 +91,6 @@ pub async fn Jar::store(
           None => None
         }
     }
-    // A `Max-Age` of zero or less deletes; an `Expires` already past deletes on the next sweep.
     match dead {
       Some(None) => {
         match at {
@@ -210,10 +102,10 @@ pub async fn Jar::store(
       _ => ()
     }
     let expires = match dead {
-      Some(Some(at)) => Some(at)
+      Some(Some(ts)) => Some(ts)
       _ => None
     }
-    let fresh = {
+    let fresh : Stored = {
       name: parsed.name,
       value: parsed.value,
       domain,
@@ -225,13 +117,13 @@ pub async fn Jar::store(
         None => now
       },
       secure: parsed.secure,
+      partition,
     }
     match at {
       Some(i) => kept[i] = fresh
       None => kept.push(fresh)
     }
   }
-  // Drop what has died, then the newest of a domain that is over its share.
   let live = kept.filter(c => {
     match c.expires {
       Some(at) => at > now
@@ -264,15 +156,19 @@ pub async fn Jar::store(
 }
 
 ///|
-/// The `Cookie` header for a request to `url`: the cookies that match, longest path first and
-/// oldest first within a path (RFC 6265bis §5.4).
-pub async fn Jar::cookies(self : Jar, url : @moonurl.Url) -> String {
+/// The `Cookie` header for a request to `url` (RFC 6265bis §5.4).
+pub async fn Jar::cookies(
+  self : Jar,
+  url : @moonurl.Url,
+  top_site? : String,
+) -> String {
   let host = url.host.unwrap_or("").to_lower()
   let path = match url.path {
     "" => "/"
     path => path
   }
   let secure = url.scheme is Some("https")
+  let req_partition = top_site.map(s => s.to_lower())
   let now = @async.now()
   self.lock.acquire()
   let held = self.store.val
@@ -282,6 +178,12 @@ pub async fn Jar::cookies(self : Jar, url : @moonurl.Url) -> String {
     guard cookie.expires is None || cookie.expires.unwrap() > now else {
       continue
     }
+    let part_ok = match cookie.partition {
+      None => true
+      Some(p) =>
+        req_partition == Some(p) || (req_partition is None && p == host)
+    }
+    guard part_ok else { continue }
     let fits = if cookie.host_only {
       host == cookie.domain
     } else {
@@ -312,4 +214,86 @@ pub async fn Jar::cookies(self : Jar, url : @moonurl.Url) -> String {
     header.write_string("\{cookie.name}=\{cookie.value}")
   }
   header.to_string()
+}
+
+///|
+/// Serialize all stored cookies to a deterministic JSON string.
+pub fn Jar::to_json(self : Jar) -> String {
+  let items : Array[Json] = self.store.val.map(c => {
+    let expires : Json = match c.expires {
+      Some(ms) => Json::number(ms.to_double())
+      None => Json::null()
+    }
+    let partition : Json = match c.partition {
+      Some(p) => Json::string(p)
+      None => Json::null()
+    }
+    Json::object({
+      "name": Json::string(c.name),
+      "value": Json::string(c.value),
+      "domain": Json::string(c.domain),
+      "host_only": Json::boolean(c.host_only),
+      "path": Json::string(c.path),
+      "expires": expires,
+      "created": Json::number(c.created.to_double()),
+      "secure": Json::boolean(c.secure),
+      "partition": partition,
+    })
+  })
+  Json::array(items).stringify()
+}
+
+///|
+/// Restore a `Jar` from a JSON snapshot created by `Jar::to_json`.
+pub fn Jar::from_json(text : StringView) -> Jar raise @moonjson.Refused {
+  let root = @moonjson.loads(text, flavor=@moonjson.strict)
+  let out : Array[Stored] = []
+  match root {
+    Array(items) =>
+      for item in items {
+        match item {
+          Object(map) => {
+            let str_of = (k : String, fallback : String) => {
+              match map.get(k) {
+                Some(String(s)) => s
+                _ => fallback
+              }
+            }
+            let bool_of = (k : String, fallback : Bool) => {
+              match map.get(k) {
+                Some(True) => true
+                Some(False) => false
+                _ => fallback
+              }
+            }
+            let expires : Int64? = match map.get("expires") {
+              Some(Number(n, ..)) => Some(n.to_int64())
+              _ => None
+            }
+            let created : Int64 = match map.get("created") {
+              Some(Number(n, ..)) => n.to_int64()
+              _ => 0L
+            }
+            let partition : String? = match map.get("partition") {
+              Some(String(s)) => Some(s)
+              _ => None
+            }
+            out.push({
+              name: str_of("name", ""),
+              value: str_of("value", ""),
+              domain: str_of("domain", ""),
+              host_only: bool_of("host_only", true),
+              path: str_of("path", "/"),
+              expires,
+              created,
+              secure: bool_of("secure", false),
+              partition,
+            })
+          }
+          _ => ()
+        }
+      }
+    _ => ()
+  }
+  { lock: @async.Mutex(), store: Ref(out), }
 }

@@ -1,18 +1,12 @@
 // Copyright 2026 Leo Cheng
 // SPDX-License-Identifier: Apache-2.0
 
-// A WebSocket client: RFC 6455, over ws and wss. The connection is the client's: the same TLS
-// roots, proxy and timeouts the HTTP side uses.
-//
-// Opening handshake, RFC 6455 §4: https://www.rfc-editor.org/rfc/rfc6455#section-4
-// Framing, §5: https://www.rfc-editor.org/rfc/rfc6455#section-5
+// A WebSocket client: RFC 6455, RFC 7692 (permessage-deflate), RFC 8441/9220 Extended CONNECT.
 
 ///|
-/// The GUID the handshake's `Sec-WebSocket-Accept` is derived from (RFC 6455 §1.3).
 let guid : String = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 
 ///|
-/// The largest message this client assembles: 16 MiB, the same order as the HTTP body bound.
 let limit : Int32 = 16 << 20
 
 ///|
@@ -26,10 +20,7 @@ pub(all) enum Message {
 ///|
 /// What the WebSocket client refuses.
 pub(all) suberror Refused {
-  /// The server answered the opening handshake with something other than 101, or with a
-  /// `Sec-WebSocket-Accept` that does not match the key.
   Handshake(status~ : Int32, reason~ : String)
-  /// A frame that breaks RFC 6455 §5.
   Protocol(String)
 }
 
@@ -37,9 +28,11 @@ pub(all) suberror Refused {
 /// A WebSocket, open and ready.
 struct WebSocket {
   conn : @tcp.Conn
-  /// Bytes that came in behind the handshake's last line: the first frames may already be here.
   mut held : Buffer
   protocol_ : String?
+  pmd_reader : @pmd.Reader?
+  pmd_writer : @pmd.Writer?
+  heartbeat_ms : Int32?
   mut closed : Bool
 }
 
@@ -50,13 +43,44 @@ pub fn WebSocket::protocol(self : WebSocket) -> String? {
 }
 
 ///|
+/// Whether `permessage-deflate` compression was negotiated.
+pub fn WebSocket::compressed(self : WebSocket) -> Bool {
+  self.pmd_reader is Some(_)
+}
+
+///|
 /// Whether the connection has been closed.
 pub fn WebSocket::is_closed(self : WebSocket) -> Bool {
   self.closed
 }
 
 ///|
-/// The wire URL, and whether it is the secure one.
+/// Build HTTP/2 (RFC 8441) / HTTP/3 (RFC 9220) Extended `CONNECT` headers for WebSocket tunneling.
+pub fn extended_connect_headers(
+  authority : String,
+  path : String,
+  scheme~ : String = "https",
+  protocols~ : Array[String] = [],
+  headers~ : Array[(String, String)] = [],
+) -> Array[(String, String)] {
+  let out : Array[(String, String)] = [
+    (":method", "CONNECT"),
+    (":protocol", "websocket"),
+    (":scheme", scheme),
+    (":authority", authority),
+    (":path", if path == "" { "/" } else { path }),
+    ("sec-websocket-version", "13"),
+  ]
+  if protocols.length() > 0 {
+    out.push(("sec-websocket-protocol", protocols.join(", ")))
+  }
+  for pair in headers {
+    out.push((pair.0.to_lower(), pair.1))
+  }
+  out
+}
+
+///|
 fn parse(text : StringView) -> (@moonurl.Url, Bool) raise @moonfetch.Refused {
   let raw = text.to_owned()
   let (rest, secure) = if raw.has_prefix("wss://") {
@@ -76,7 +100,6 @@ fn parse(text : StringView) -> (@moonurl.Url, Bool) raise @moonfetch.Refused {
 }
 
 ///|
-/// The request target: path and query, `/` when the URL names no path.
 fn target(url : @moonurl.Url) -> String {
   let path = if url.path == "" { "/" } else { url.path }
   match url.query {
@@ -86,24 +109,20 @@ fn target(url : @moonurl.Url) -> String {
 }
 
 ///|
-/// The `Sec-WebSocket-Accept` a server must answer with.
 fn accept(key : String) -> String {
   @base64.encode(@sha1.hash(@utf8.encode(key + guid)))
 }
 
 ///|
-/// Open a WebSocket.
-///
-/// `client` supplies the TLS roots, proxy and timeouts, so a `wss` connection is verified the
-/// same way an `https` request is. `headers` are added to the handshake — an `authorization`
-/// or a `cookie`, say. `protocols` are offered in the order given; the server picks one or
-/// none. `timeout` bounds the handshake, in milliseconds.
+/// Open a WebSocket with optional `permessage-deflate` compression and heartbeat timeout.
 pub async fn connect(
   client : @moonfetch.Client,
   url : StringView,
   headers? : Array[(String, String)],
   protocols? : Array[String],
   timeout? : Int32,
+  compress~ : Bool = false,
+  heartbeat_ms? : Int32,
 ) -> WebSocket {
   let (parsed, _secure) = parse(url)
   let authority = parsed.authority().unwrap_or("")
@@ -115,6 +134,10 @@ pub async fn connect(
   head.write_string("Connection: Upgrade\r\n")
   head.write_string("Sec-WebSocket-Key: \{key}\r\n")
   head.write_string("Sec-WebSocket-Version: 13\r\n")
+  if compress {
+    let offer = @pmd.defaults.encode(role=@pmd.Role::Client)
+    head.write_string("Sec-WebSocket-Extensions: \{offer}\r\n")
+  }
   match protocols {
     Some(list) if list.length() > 0 =>
       head.write_string("Sec-WebSocket-Protocol: \{list.join(", ")}\r\n")
@@ -128,7 +151,7 @@ pub async fn connect(
   let scheme = if parsed.scheme is Some("https") { "https" } else { "http" }
   let run = () => {
     let conn = client.connect("\{scheme}://\{authority}\{target(parsed)}")
-    open(conn, request, key)
+    open(conn, request, key, compress~, heartbeat_ms?)
   }
   match timeout {
     None => run()
@@ -141,8 +164,13 @@ pub async fn connect(
 }
 
 ///|
-/// The handshake and the bytes that come with it.
-async fn open(conn : @tcp.Conn, request : String, key : String) -> WebSocket {
+async fn open(
+  conn : @tcp.Conn,
+  request : String,
+  key : String,
+  compress~ : Bool,
+  heartbeat_ms? : Int32,
+) -> WebSocket {
   conn.write(@utf8.encode(request))
   let held = Buffer()
   for ;; {
@@ -197,7 +225,29 @@ async fn open(conn : @tcp.Conn, request : String, key : String) -> WebSocket {
     None => raise Protocol(wrong)
   }
   let protocol_ = field("sec-websocket-protocol")
+  let agreed_pmd : @pmd.Extension? = if compress {
+    match field("sec-websocket-extensions") {
+      Some(ext_hdr) => @pmd.Extension::agree(@pmd.offers(ext_hdr[:])[:])
+      None => None
+    }
+  } else {
+    None
+  }
+  let pmd_reader = agreed_pmd.map(ext => {
+    @pmd.Reader::new(extension=ext, role=@pmd.Role::Client, limit~)
+  })
+  let pmd_writer = agreed_pmd.map(ext => {
+    @pmd.Writer::new(extension=ext, role=@pmd.Role::Client)
+  })
   let rest = Buffer()
   rest.write_bytesview(bytes[at + 4:])
-  { conn, held: rest, protocol_, closed: false, }
+  {
+    conn,
+    held: rest,
+    protocol_,
+    pmd_reader,
+    pmd_writer,
+    heartbeat_ms,
+    closed: false,
+  }
 }

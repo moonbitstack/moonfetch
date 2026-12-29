@@ -6,7 +6,9 @@ import {
 }
 
 // Values
-pub async fn connect(@moonfetch.Client, StringView, headers? : Array[(String, String)], protocols? : Array[String], timeout? : Int32) -> WebSocket
+pub async fn connect(@moonfetch.Client, StringView, headers? : Array[(String, String)], protocols? : Array[String], timeout? : Int32, compress? : Bool, heartbeat_ms? : Int32) -> WebSocket
+
+pub fn extended_connect_headers(String, String, scheme? : String, protocols? : Array[String], headers? : Array[(String, String)]) -> Array[(String, String)]
 
 // Errors
 pub(all) suberror Refused {
@@ -23,7 +25,9 @@ pub(all) enum Message {
 
 type WebSocket
 pub async fn WebSocket::close(Self, status? : Int32, reason? : String) -> Unit
+pub fn WebSocket::compressed(Self) -> Bool
 pub fn WebSocket::is_closed(Self) -> Bool
+pub async fn WebSocket::ping(Self, payload? : Bytes) -> Unit
 pub fn WebSocket::protocol(Self) -> String?
 pub async fn WebSocket::recv(Self) -> Message?
 pub async fn WebSocket::send(Self, Message) -> Unit

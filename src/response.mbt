@@ -48,6 +48,19 @@ pub impl Show for Refused with fn output(self, logger) {
 pub extend Refused with Show::{output, to_string}
 
 ///|
+pub impl @moonward.ErrorClassified for Refused with fn error_class(self) {
+  match self {
+    Status(status~, ..) => @moonward.ErrorClass::of_http_status(status)
+    Redirects(..) | Url(_) | Proxy(_) => @moonward.ErrorClass::Refused
+    Exceeded(..) => @moonward.ErrorClass::Exceeded
+    Reset(..) | Timeout(..) => @moonward.ErrorClass::Broken
+  }
+}
+
+///|
+pub extend Refused with @moonward.ErrorClassified::{error_class}
+
+///|
 /// A response, read whole. Header names are lower case, as HTTP/2 writes them, and keep the
 /// order they arrived in.
 #derive(Eq, Debug)
@@ -96,7 +109,7 @@ pub fn Response::text(self : Response) -> String {
 /// The body parsed as JSON, in the strict reading of RFC 8259: no comment, no trailing comma,
 /// and nothing after the one value.
 pub fn Response::json(self : Response) -> Json raise @moonjson.Refused {
-  @moonjson.loads(self.text(), @moonjson.strict)
+  @moonjson.loads(self.text(), flavor=@moonjson.strict)
 }
 
 ///|
@@ -112,4 +125,18 @@ pub fn Response::checked(self : Response) -> Response raise Refused {
     raise Status(status=self.status, url=self.url)
   }
   self
+}
+
+///|
+/// Decode a buffered `text/event-stream` response body into SSE events.
+pub fn Response::sse(self : Response) -> Array[@sse.Event] {
+  let p = @sse.Parser::new()
+  let out : Array[@sse.Event] = []
+  for ev in p.push_bytes(self.body[:]) {
+    out.push(ev)
+  }
+  for ev in p.finish() {
+    out.push(ev)
+  }
+  out
 }

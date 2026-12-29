@@ -130,7 +130,22 @@ async fn route(
         @deflate.deflate(b"bare hello"[:]),
         Keep,
       )
-    "/brotli" => (200, [("content-encoding", "br"), ..text], b"not br", Keep)
+    "/brotli" =>
+      (
+        200,
+        [("content-encoding", "br"), ..text],
+        @brotli.brotli(b"brotli hello"),
+        Keep,
+      )
+    "/zstd" =>
+      (
+        200,
+        [("content-encoding", "zstd"), ..text],
+        @zstd.zstd(b"zstd hello"),
+        Keep,
+      )
+    "/unknown-coding" =>
+      (200, [("content-encoding", "x-unknown"), ..text], b"raw unknown", Keep)
     "/chunked" => (200, text, b"in pieces", Chunked)
     "/eof" => (200, text, b"to the close", Eof)
     "/hints" => (200, text, b"after hints", Hints)

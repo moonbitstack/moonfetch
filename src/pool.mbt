@@ -2,43 +2,66 @@
 // SPDX-License-Identifier: Apache-2.0
 
 ///|
-/// A connection to an origin, in whichever version ALPN settled on.
-priv enum Link {
-  H1(@tcp.Conn, reused~ : Bool)
-  H2(H2, reused~ : Bool)
-  H3(H3, reused~ : Bool)
+/// An idle HTTP/1.1 connection paired with the timestamp when it was returned to the pool.
+priv struct IdleConn {
+  conn : @tcp.Conn
+  since : Int64
 }
 
 ///|
-/// Idle HTTP/1.1 connections, a few per origin, and one HTTP/2 connection per origin, which
-/// carries every request to it. Both maps are keyed by the origin.
+/// Per-origin multi-protocol connection pool with idle TTL eviction and RFC 7838 `Alt-Svc` cache.
 priv struct Pool {
-  idle : Map[String, Array[@tcp.Conn]]
+  idle : Map[String, Array[IdleConn]]
   h2 : Map[String, H2]
   h3 : Map[String, H3]
+  altsvc : Map[String, AltEntry]
   /// Origins whose QUIC handshake failed: they are spoken to over TCP from then on.
   no_h3 : Set[String]
   keep : Int32
-  /// One dial at a time: without it a hundred requests that start together open a hundred
-  /// connections and throw all but one away.
+  idle_timeout : Int64
+  /// One dial at a time: without it concurrent requests open redundant sockets.
   dial : @async.Mutex
 }
 
 ///|
-fn Pool::new(keep : Int32) -> Pool {
+fn Pool::new(keep : Int32, idle_timeout~ : Int64 = 90000L) -> Pool {
   let limits = @moonpool.Limits::new(
     size=keep,
     idle=keep,
-    keep=@moonpool.forever,
+    keep=@moondate.Span::new(millis=idle_timeout),
   )
   {
     idle: Map([]),
     h2: Map([]),
     h3: Map([]),
+    altsvc: Map([]),
     no_h3: Set([]),
     keep: limits.size,
+    idle_timeout,
     dial: @async.Mutex(),
   }
+}
+
+///|
+/// Evict idle HTTP/1.1 connections older than `idle_timeout` across all origins.
+fn Pool::evict(self : Pool, now_ms : Int64) -> Int32 {
+  if self.idle_timeout <= 0L {
+    return 0
+  }
+  let mut evicted = 0
+  for key, conns in self.idle {
+    let fresh : Array[IdleConn] = []
+    for entry in conns {
+      if now_ms - entry.since > self.idle_timeout {
+        entry.conn.close()
+        evicted += 1
+      } else {
+        fresh.push(entry)
+      }
+    }
+    self.idle[key] = fresh
+  }
+  evicted
 }
 
 ///|
@@ -79,8 +102,7 @@ fn Pool::keep_h3(self : Pool, key : String, h3 : H3) -> Unit {
 }
 
 ///|
-/// Drop an HTTP/3 connection that has failed or been told to go away, and stop asking this
-/// origin for another.
+/// Drop an HTTP/3 connection that has failed or been told to go away.
 fn Pool::forget_h3(self : Pool, key : String, h3 : H3) -> Unit {
   h3.close()
   self.no_h3.insert(key)
@@ -90,8 +112,6 @@ fn Pool::forget_h3(self : Pool, key : String, h3 : H3) -> Unit {
 }
 
 ///|
-/// Note that an origin does not answer over QUIC, so that every later request to it goes over
-/// TCP straight away.
 fn Pool::refuse_h3(self : Pool, key : String) -> Unit {
   self.no_h3.insert(key)
 }
@@ -102,11 +122,20 @@ fn Pool::tried_h3(self : Pool, key : String) -> Bool {
 }
 
 ///|
-/// Take an idle connection for the origin, or `None`.
-fn Pool::take(self : Pool, key : String) -> @tcp.Conn? {
+/// Take a non-expired idle connection for the origin, closing any stale ones encountered.
+fn Pool::take(self : Pool, key : String, now_ms : Int64) -> @tcp.Conn? {
   match self.idle.get(key) {
-    Some(conns) => conns.pop()
     None => None
+    Some(conns) => {
+      while conns.pop() is Some(entry) {
+        if self.idle_timeout > 0L && now_ms - entry.since > self.idle_timeout {
+          entry.conn.close()
+        } else {
+          return Some(entry.conn)
+        }
+      }
+      None
+    }
   }
 }
 
@@ -122,7 +151,13 @@ fn Pool::forget(self : Pool, key : String, h2 : H2) -> Unit {
 
 ///|
 /// Keep a connection for the next request to its origin, or close it when enough are kept.
-fn Pool::checkin(self : Pool, key : String, conn : @tcp.Conn) -> Unit {
+fn Pool::checkin(
+  self : Pool,
+  key : String,
+  conn : @tcp.Conn,
+  now_ms : Int64,
+) -> Unit {
+  ignore(self.evict(now_ms))
   let conns = match self.idle.get(key) {
     Some(conns) => conns
     None => {
@@ -132,7 +167,7 @@ fn Pool::checkin(self : Pool, key : String, conn : @tcp.Conn) -> Unit {
     }
   }
   if conns.length() < self.keep {
-    conns.push(conn)
+    conns.push({ conn, since: now_ms, })
   } else {
     conn.close()
   }
@@ -141,8 +176,8 @@ fn Pool::checkin(self : Pool, key : String, conn : @tcp.Conn) -> Unit {
 ///|
 fn Pool::close(self : Pool) -> Unit {
   for _, conns in self.idle {
-    for conn in conns {
-      conn.close()
+    for entry in conns {
+      entry.conn.close()
     }
   }
   for _, h2 in self.h2 {
@@ -154,4 +189,5 @@ fn Pool::close(self : Pool) -> Unit {
   self.idle.clear()
   self.h2.clear()
   self.h3.clear()
+  self.altsvc.clear()
 }

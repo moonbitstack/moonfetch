@@ -2,9 +2,19 @@
 package "moonbitstack/moonfetch/laws"
 
 // Values
+pub fn cache_invalidate_on_unsafe(Bool, Bool) -> Bool
+
 pub fn clamp_max_redirects(Int32) -> Int32
 
+pub fn decompress_budget_safe(Int32, Int32, Int32) -> Int32
+
+pub fn redirect_hops_terminate(Int32) -> Int32
+
 pub fn remaining_body_limit(Int32, Int32) -> Int32
+
+pub fn retry_attempts_bound(Bool, Bool, Int32) -> Int32
+
+pub fn strip_sensitive_cross_origin(Bool, Bool, Bool) -> Bool
 
 pub fn valid_timeout_ms(Int32) -> Bool
 

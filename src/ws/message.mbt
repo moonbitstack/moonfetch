@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
 ///|
-/// A frame about to go out.
 fn frame_of(
   fin : Bool,
   opcode : @frame.Opcode,
@@ -12,7 +11,6 @@ fn frame_of(
 }
 
 ///|
-/// Read more octets into the buffer, or `false` when the peer closed.
 async fn WebSocket::fill(self : WebSocket) -> Bool {
   match self.conn.read_some(max_len=16384) {
     Some(data) => {
@@ -24,7 +22,6 @@ async fn WebSocket::fill(self : WebSocket) -> Bool {
 }
 
 ///|
-/// The next whole frame, `None` at the end of the connection.
 async fn WebSocket::frame(self : WebSocket) -> @frame.Frame? {
   for ;; {
     let bytes = self.held.to_bytes()
@@ -41,20 +38,41 @@ async fn WebSocket::frame(self : WebSocket) -> @frame.Frame? {
 }
 
 ///|
-/// One frame out, masked as a client must (RFC 6455 §5.3).
 async fn WebSocket::write(self : WebSocket, frame : @frame.Frame) -> Unit {
   let mask = @moonseed.bytes(4, @system.source)
   self.conn.write(frame.encode(mask~))
 }
 
 ///|
-/// Send a message. A `Text` must be UTF-8, which a `String` already is; a `Close` starts the
-/// closing handshake and the socket is closed at once.
+/// Send an RFC 6455 `Ping` frame to keep the connection alive.
+pub async fn WebSocket::ping(self : WebSocket, payload~ : Bytes = b"") -> Unit {
+  guard !self.closed else { raise Protocol("the connection is closed") }
+  self.write(frame_of(true, @frame.Ping, payload))
+}
+
+///|
+/// Send a message, compressing data frames via `permessage-deflate` when negotiated.
 pub async fn WebSocket::send(self : WebSocket, message : Message) -> Unit {
   guard !self.closed else { raise Protocol("the connection is closed") }
   match message {
-    Text(text) => self.write(frame_of(true, @frame.Text, @utf8.encode(text)))
-    Binary(bytes) => self.write(frame_of(true, @frame.Binary, bytes))
+    Text(text) => {
+      let bytes = @utf8.encode(text)
+      match self.pmd_writer {
+        Some(w) => {
+          let (f, _) = w.frame(@frame.Text, bytes[:], fin=true)
+          self.write(f)
+        }
+        None => self.write(frame_of(true, @frame.Text, bytes))
+      }
+    }
+    Binary(bytes) =>
+      match self.pmd_writer {
+        Some(w) => {
+          let (f, _) = w.frame(@frame.Binary, bytes[:], fin=true)
+          self.write(f)
+        }
+        None => self.write(frame_of(true, @frame.Binary, bytes))
+      }
     Close(status~, reason~) => {
       self.write(
         frame_of(
@@ -80,7 +98,6 @@ pub async fn WebSocket::send_binary(self : WebSocket, bytes : Bytes) -> Unit {
 }
 
 ///|
-/// A message built from the frames that carried it.
 fn assemble(opcode : @frame.Opcode, payload : Bytes) -> Message raise {
   match opcode {
     Text => Text(@utf8.decode_lossy(payload[:]))
@@ -90,13 +107,25 @@ fn assemble(opcode : @frame.Opcode, payload : Bytes) -> Message raise {
 }
 
 ///|
-/// The next message, `None` once the connection is closed.
-///
-/// Ping frames are answered and pong frames dropped here, so they never reach the caller. A
-/// message split over several frames is put back together. A close frame is answered and
-/// returned; after it the connection is closed.
+/// Read the next message, answering `Ping` frames and sending periodic heartbeat pings if
+/// configured. Returns `None` once closed.
 pub async fn WebSocket::recv(self : WebSocket) -> Message? {
   guard !self.closed else { return None }
+  match self.heartbeat_ms {
+    None => self.recv_loop()
+    Some(ms) =>
+      match @async.with_timeout_opt(ms, () => self.recv_loop()) {
+        Some(msg) => msg
+        None => {
+          self.ping()
+          self.recv_loop()
+        }
+      }
+  }
+}
+
+///|
+async fn WebSocket::recv_loop(self : WebSocket) -> Message? {
   let mut kind : @frame.Opcode? = None
   let body = Buffer()
   for ;; {
@@ -149,7 +178,6 @@ pub async fn WebSocket::recv(self : WebSocket) -> Message? {
 }
 
 ///|
-/// The peer's close frame, which ends the closing handshake.
 async fn WebSocket::wait_close(self : WebSocket) -> Unit {
   for ;; {
     match self.frame() {
@@ -160,8 +188,6 @@ async fn WebSocket::wait_close(self : WebSocket) -> Unit {
 }
 
 ///|
-/// Close the connection: a close frame, then the peer's, then the socket. A peer that does not
-/// answer within two seconds is dropped rather than waited for.
 pub async fn WebSocket::close(
   self : WebSocket,
   status? : Int32,

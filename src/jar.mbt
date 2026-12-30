@@ -240,7 +240,7 @@ pub fn Jar::to_json(self : Jar) -> String {
       "partition": partition,
     })
   })
-  Json::array(items).stringify()
+  @moonjson.dumps(Json::array(items))
 }
 
 ///|

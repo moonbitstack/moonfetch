@@ -109,7 +109,7 @@ pub fn CassetteTransport::to_json(self : CassetteTransport) -> String {
       "body": Json::string(e.body),
     })
   })
-  Json::array(items).stringify()
+  @moonjson.dumps(Json::array(items))
 }
 
 ///|
